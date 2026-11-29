@@ -120,23 +120,6 @@ export function Today() {
 
       {ready && jobs.length === 0 ? (
         <section className="card">
-          <div className="story-row" style={{ marginBottom: 'var(--gap)' }}>
-            <figure className="story">
-              <img
-                src="/illustrations/a-second-pair-of-eyes-720.webp"
-                srcSet="/illustrations/a-second-pair-of-eyes-720.webp 720w, /illustrations/a-second-pair-of-eyes-1200.webp 1200w"
-                sizes="(min-width: 900px) 420px, 100vw"
-                width={1200}
-                height={800}
-                alt="A heating engineer dictates a reading into her phone beside a boiler, watched by the customer's cat."
-              />
-            </figure>
-            <div className="stack-sm">
-              <div className="eyebrow">A second pair of eyes</div>
-              <h2>Your first report takes about a minute</h2>
-              <p className="muted">Pick a sample note below, or press Quick note and say what you did. Crawlspace checks it for hazards, removes the customer's details and writes the report, on this device when it can.</p>
-            </div>
-          </div>
           <div className="card-head">
             <div className="grow">
               <h2>Start with a sample job</h2>

@@ -54,18 +54,6 @@ export function Privacy() {
     <>
       <PageHead title="Privacy & AI" sub="Crawlspace is a hybrid AI app. Here is where every step runs, why, and exactly what has left this device." />
 
-      <figure className="diagram">
-        <picture>
-          <source media="(max-width: 640px)" srcSet="/illustrations/what-left-the-device-mobile.svg" width={460} height={1040} />
-          <img
-            src="/illustrations/what-left-the-device.svg"
-            width={1080}
-            height={720}
-            alt="What left the device: on the device the note keeps the customer's name and address; the request sent to the cloud has them replaced by placeholders, while the work done and the pressure reading travel unchanged."
-          />
-        </picture>
-      </figure>
-
       <div className="grid grid-4" style={{ marginBottom: 'var(--gap)' }}>
         <Stat icon={Cpu} label="AI steps on device" value={s.aiSteps ? `${pct}%` : '–'} note={`${s.onDevice} of ${s.aiSteps} model calls`} />
         <Stat icon={Cloud} label="Cloud calls" value={s.inCloud} note={s.inCloud ? `avg ${formatSeconds(s.avgCloudMs)}` : 'None so far'} />

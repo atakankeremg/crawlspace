@@ -56,17 +56,6 @@ export function Welcome() {
         </p>
       </section>
       <section className="welcome-panel">
-        <figure className="story">
-          <img
-            src="/illustrations/a-second-pair-of-eyes-720.webp"
-            srcSet="/illustrations/a-second-pair-of-eyes-720.webp 720w, /illustrations/a-second-pair-of-eyes-1200.webp 1200w"
-            sizes="(min-width: 900px) 440px, 100vw"
-            width={1200}
-            height={800}
-            alt="A heating engineer kneels by a boiler and dictates a reading into her phone, while the customer's cat studies the pressure gauge."
-          />
-          <figcaption>There's no signal downstairs. Ari dictates the reading anyway, and the report is ready before she packs up.</figcaption>
-        </figure>
         <div className="stack-sm">
           <h2>Get started</h2>
           <p className="muted">Sign in to keep your jobs on every device, or try it straight away as a guest.</p>

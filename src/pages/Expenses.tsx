@@ -105,32 +105,9 @@ export function Expenses() {
             </div>
           </div>
           {shown.length === 0 ? (
-            list.length === 0 ? (
-              <div className="story-row" style={{ padding: 'var(--pad)' }}>
-                <figure className="story">
-                  <img
-                    src="/illustrations/hold-still-720.webp"
-                    srcSet="/illustrations/hold-still-720.webp 720w, /illustrations/hold-still-1200.webp 1200w"
-                    sizes="(min-width: 900px) 380px, 100vw"
-                    width={1200}
-                    height={800}
-                    alt="At the back of his van, an engineer pins a curling receipt down with his travel mug and one finger while photographing it."
-                  />
-                </figure>
-                <div className="stack-sm">
-                  <div className="eyebrow">Hold still</div>
-                  <h2>No expenses yet</h2>
-                  <p className="muted">Photograph a receipt and Crawlspace picks out the supplier, lines and VAT, on the device when it can. Check the figures, book it to a job, and finish your tea.</p>
-                  <div className="row-wrap">
-                    <button type="button" className="btn btn-primary" onClick={() => fileRef.current?.click()}>
-                      <Camera aria-hidden="true" /> Scan a receipt
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <Empty icon={Receipt} title="No expenses in this category" />
-            )
+            <Empty icon={Receipt} title="No expenses yet" action={<button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>Scan a receipt</button>}>
+              Photograph a receipt and AI fills in the supplier, lines and tax, on the device when it can.
+            </Empty>
           ) : (
             <div className="table-wrap">
               <table className="table">
