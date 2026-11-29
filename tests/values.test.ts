@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asString, asStrings } from '../src/ai/values.ts';
+import { asString, asStrings, reconcileReceiptLines } from '../src/ai/values.ts';
 
 test('empty stand-ins from the model become empty strings', () => {
   for (const v of ['[]', '{}', 'N/A', 'n/a', 'none', 'null', '-', '  [ ]  ']) assert.equal(asString(v), '');
@@ -28,4 +28,26 @@ test('things the model says were not done move out of work done', async () => {
   const r = splitNotDone(['Replaced the PRV.', 'Did not cap anything.', 'The technician did not test the gas smell.', 'Not able to reach the loft', 'Noted the meter reading']);
   assert.deepEqual(r.done, ['Replaced the PRV.', 'Noted the meter reading']);
   assert.equal(r.notDone.length, 3);
+});
+
+test('receipt lines: a line total read as a unit price is corrected using the printed subtotal', () => {
+  // Audit Q08: "2 x PRV 15mm ... 24.00" is the line total; the model returned 24.00 as the unit price.
+  const lines = [
+    { description: '2 x PRV 15mm 3 bar', qty: 2, unitCents: 2400 },
+    { description: '1 x Fibre washer pack', qty: 1, unitCents: 350 },
+  ];
+  assert.deepEqual(reconcileReceiptLines(lines, 550, 3300), [
+    { description: '2 x PRV 15mm 3 bar', qty: 2, unitCents: 1200 },
+    { description: '1 x Fibre washer pack', qty: 1, unitCents: 350 },
+  ]);
+});
+
+test('receipt lines: correct unit prices, or no printed total, are left alone', () => {
+  const right = [{ description: 'PRV', qty: 2, unitCents: 1200 }, { description: 'Washers', qty: 1, unitCents: 350 }];
+  assert.deepEqual(reconcileReceiptLines(right, 550, 3300), right);
+  const wrongButNoTotal = [{ description: 'PRV', qty: 2, unitCents: 2400 }];
+  assert.deepEqual(reconcileReceiptLines(wrongButNoTotal, 0, 0), wrongButNoTotal);
+  // Neither reading matches the total: keep what the model read rather than guess.
+  const unclear = [{ description: 'PRV', qty: 2, unitCents: 999 }];
+  assert.deepEqual(reconcileReceiptLines(unclear, 550, 3300), unclear);
 });

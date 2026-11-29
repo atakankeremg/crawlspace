@@ -27,3 +27,19 @@ export function splitNotDone(actions: string[]): { done: string[]; notDone: stri
   for (const a of actions) (NOT_DONE.test(a.trim()) ? notDone : done).push(a);
   return { done, notDone };
 }
+
+/**
+ * Receipts print a line total next to "2 x item", which a model can read as the unit price.
+ * When unit price x quantity does not add up to the printed net (total minus tax) but the
+ * amounts taken as line totals do, the amounts are line totals: divide by the quantity.
+ * Without a printed total, or when neither reading adds up, the lines are left as read.
+ */
+export function reconcileReceiptLines<L extends { qty: number; unitCents: number }>(lines: L[], taxCents: number, totalCents: number): L[] {
+  if (totalCents <= 0 || !lines.length) return lines;
+  const net = totalCents - taxCents;
+  const asUnits = lines.reduce((n, l) => n + Math.round(l.qty * l.unitCents), 0);
+  const asTotals = lines.reduce((n, l) => n + l.unitCents, 0);
+  const close = (a: number) => Math.abs(a - net) <= 2;
+  if (close(asUnits) || !close(asTotals)) return lines;
+  return lines.map((l) => (l.qty > 1 ? { ...l, unitCents: Math.round(l.unitCents / l.qty) } : l));
+}

@@ -8,7 +8,7 @@ import {
 } from 'firebase/ai';
 import { ai, cloudModelName } from '../lib/firebase';
 import { getSettings, type AiMode } from '../lib/settings';
-import { asRecord, asString, asStrings, splitNotDone } from './values';
+import { asRecord, asString, asStrings, reconcileReceiptLines, splitNotDone } from './values';
 import type { CustomerUpdate, ExpenseCategory, HazardFlag, LedgerEntry, Nameplate, StepWhere, WorkReport } from '../lib/types';
 import { CUSTOMER_UPDATE_SCHEMA, INVOICE_LINES_SCHEMA, NAMEPLATE_SCHEMA, RECEIPT_SCHEMA, REPORT_SCHEMA, SUMMARY_SCHEMA } from './schemas';
 import { businessSummaryPrompt, customerUpdatePrompt, invoiceLinesPrompt, NAMEPLATE_PROMPT, RECEIPT_PROMPT, structurePrompt } from './prompts';
@@ -347,7 +347,7 @@ function normalizeReceipt(raw: unknown): ReceiptReading {
     supplier: asString(r.supplier),
     date,
     reference: asString(r.reference),
-    lines,
+    lines: reconcileReceiptLines(lines, Math.round(amount(r.tax) * 100), Math.round(amount(r.total) * 100)),
     taxCents: Math.round(amount(r.tax) * 100),
     totalCents: Math.round(amount(r.total) * 100),
     category: CATEGORIES.has(category) ? category : 'other',
