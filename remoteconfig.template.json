@@ -1,0 +1,14 @@
+{
+  "parameters": {
+    "cloud_model": {
+      "defaultValue": { "value": "gemini-3.5-flash-lite" },
+      "valueType": "STRING",
+      "description": "Gemini model used for cloud inference (customer updates, and fallback when the on-device model is unavailable)."
+    },
+    "hazard_lexicon": {
+      "defaultValue": { "value": "[]" },
+      "valueType": "JSON",
+      "description": "Extra hazard patterns merged into the on-device safety guard, as [{\"category\": \"gas\", \"patterns\": [\"regex\"]}]. An empty list means built-in rules only."
+    }
+  }
+}

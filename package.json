@@ -1,0 +1,48 @@
+{
+  "name": "crawlspace",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Offline-first field service reports with hybrid on-device and cloud AI (Firebase AI Logic, Gemini Nano).",
+  "keywords": [
+    "firebase",
+    "gemini-nano",
+    "hybrid-ai",
+    "pwa",
+    "offline-first",
+    "field-service"
+  ],
+  "homepage": "https://crawlspace-ai.web.app",
+  "license": "Apache-2.0",
+  "author": "Crawlspace contributors",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.ts\"",
+    "deploy": "npm run build && npx firebase-tools deploy",
+    "qa:a11y": "node scripts/a11y-audit.mjs"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0",
+    "lucide-react": "1.83.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "axe-core": "4.13.0",
+    "oxlint": "^1.94.0",
+    "playwright-core": "1.62.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

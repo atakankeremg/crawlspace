@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Technicians sign in with Google or as a guest; each can only read and write their own data.
+    // Every field is type- and size-checked so a client can't fill storage or break other readers.
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function str(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function arr(v, maxItems) {
+      return v is list && v.size() <= maxItems;
+    }
+    // Rules cannot loop, so each of the (at most 4) photos is checked by index.
+    function photoOk(p, i) {
+      return p.size() <= i
+        || (p[i] is map && p[i].keys().hasOnly(['id', 'thumb']) && str(p[i].id, 64)
+            && str(p[i].thumb, 120000) && p[i].thumb.matches('data:image/jpeg;base64,.*'));
+    }
+    function customerOk(c) {
+      return c is map && c.keys().hasOnly(['name', 'address', 'email', 'phone'])
+        && str(c.name, 200) && str(c.address, 400) && str(c.email, 320) && str(c.phone, 40);
+    }
+    function reportOk(r) {
+      return r is map
+        && r.keys().hasOnly(['equipment', 'location', 'summary', 'problem', 'actions', 'parts', 'readings', 'status', 'follow_ups', 'hazards'])
+        && str(r.equipment, 500) && str(r.location, 500) && str(r.summary, 4000) && str(r.problem, 4000)
+        && r.status in ['resolved', 'needs_follow_up', 'unsafe']
+        && arr(r.actions, 60) && arr(r.parts, 60) && arr(r.readings, 60) && arr(r.follow_ups, 60) && arr(r.hazards, 60);
+    }
+    function nameplateOk(n) {
+      return n is map && n.keys().hasOnly(['manufacturer', 'model_number', 'serial_number', 'manufacture_year', 'ratings'])
+        && str(n.manufacturer, 200) && str(n.model_number, 200) && str(n.serial_number, 200)
+        && str(n.manufacture_year, 20) && arr(n.ratings, 40);
+    }
+    function updateOk(u) {
+      return u is map && u.keys().hasOnly(['subject', 'message', 'missing_info'])
+        && str(u.subject, 500) && str(u.message, 10000) && arr(u.missing_info, 5);
+    }
+    function jobOk(d, jobId) {
+      return d.keys().hasAll(['id', 'createdAt', 'updatedAt', 'title', 'customer', 'language', 'rawNote', 'photos', 'hazards', 'ledger'])
+        && d.keys().hasOnly(['id', 'createdAt', 'updatedAt', 'title', 'customer', 'language', 'rawNote', 'photos',
+                             'report', 'reportCustomer', 'reportEditedAt', 'nameplate', 'hazards', 'customerUpdate',
+                             'customerUpdateQueued', 'customerUpdateError', 'ledger', 'signedOff', 'followUpsDone',
+                             'signatures', 'reopenedAt'])
+        && d.id == jobId && jobId.matches('[0-9a-f-]{36}')
+        && d.createdAt is int && d.updatedAt is int
+        && str(d.title, 500) && str(d.language, 40) && str(d.rawNote, 20000)
+        && customerOk(d.customer)
+        && arr(d.photos, 4) && photoOk(d.photos, 0) && photoOk(d.photos, 1) && photoOk(d.photos, 2) && photoOk(d.photos, 3)
+        && arr(d.hazards, 30) && arr(d.ledger, 150)
+        && (!('report' in d) || reportOk(d.report))
+        && (!('reportCustomer' in d) || customerOk(d.reportCustomer))
+        && (!('reportEditedAt' in d) || d.reportEditedAt is int)
+        && (!('nameplate' in d) || nameplateOk(d.nameplate))
+        && (!('customerUpdate' in d) || updateOk(d.customerUpdate))
+        && (!('customerUpdateQueued' in d) || d.customerUpdateQueued is bool)
+        && (!('customerUpdateError' in d) || str(d.customerUpdateError, 500))
+        && (!('signedOff' in d) || d.signedOff is int)
+        && (!('followUpsDone' in d) || arr(d.followUpsDone, 100))
+        && (!('signatures' in d) || signaturesOk(d.signatures))
+        && (!('reopenedAt' in d) || d.reopenedAt is int);
+    }
+    function sigOk(s, key) {
+      return !(key in s) || (str(s[key], 80000) && s[key].matches('data:image/png;base64,.*'));
+    }
+    function signaturesOk(s) {
+      return s is map && s.keys().hasOnly(['technician', 'customer', 'customerName'])
+        && sigOk(s, 'technician') && sigOk(s, 'customer')
+        && (!('customerName' in s) || str(s.customerName, 200));
+    }
+    function settingsOk(s) {
+      return s.keys().hasOnly(['profile', 'theme', 'accent', 'density', 'aiMode', 'cloudVoice', 'dictationLang', 'defaultLanguage', 'autoReport'])
+        && s.profile is map && s.profile.keys().hasOnly(['name', 'company', 'trade'])
+        && str(s.profile.name, 120) && str(s.profile.company, 120) && str(s.profile.trade, 120)
+        && s.theme in ['system', 'light', 'dark']
+        && s.accent in ['amber', 'blue', 'green', 'orange', 'violet']
+        && s.density in ['comfortable', 'compact']
+        && s.aiMode in ['prefer_on_device', 'only_on_device', 'only_in_cloud']
+        && s.cloudVoice is bool && s.autoReport is bool
+        && str(s.dictationLang, 20) && str(s.defaultLanguage, 40);
+    }
+
+    match /users/{uid}/jobs/{jobId} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && jobOk(request.resource.data, jobId);
+      allow update: if isOwner(uid) && jobOk(request.resource.data, jobId)
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+    // Per-user preferences (theme, AI mode, profile), synced across devices.
+    match /users/{uid}/meta/settings {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && settingsOk(request.resource.data);
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
