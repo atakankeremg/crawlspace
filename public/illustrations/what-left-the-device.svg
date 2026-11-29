@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720" viewBox="0 0 1080 720" role="img" aria-labelledby="title desc">
+  <title id="title">What left the device</title>
+  <desc id="desc">Two service slips show a fictional note before and after local redaction. The customer's name and address become placeholders. The pump fault and pressure reading survive.</desc>
+  <defs>
+    <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse"><path d="m-2 2 4-4m-2 11 9-9m-2 11 4-4" fill="none" stroke="#898477" stroke-width="1"/></pattern>
+    <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#4c4d49"/></pattern>
+    <pattern id="perf" x="0" y="0" width="20" height="9" patternUnits="userSpaceOnUse"><path d="m0 0 10 7 10-7v9H0Z" fill="#282925"/></pattern>
+    <g id="slip">
+      <path d="M0 0h395v390H0Z" fill="#f8f2e5"/>
+      <path d="M0 385h395v9H0Z" fill="url(#perf)"/>
+      <g stroke="#b9b2a2" fill="none"><path d="M24 83h346M24 209h346M24 295h346"/><path d="M24 351h346" stroke-dasharray="3 5"/></g>
+    </g>
+    <g id="reading" fill="#242622" font-family="Arial, sans-serif">
+      <text x="24" y="240" font-size="14" letter-spacing="1.5">TECHNICIAN’S NOTE</text>
+      <text x="24" y="276" font-size="24">Replaced the pump seal.</text>
+      <text x="24" y="331" font-size="24">Pressure held at 1.2 bar.</text>
+    </g>
+  </defs>
+  <path fill="#252622" d="M0 0h1080v720H0z"/>
+  <path fill="url(#dots)" d="M0 444h1080v276H0z"/>
+  <g font-family="Arial, sans-serif"><text x="62" y="65" fill="#f5efdf" font-weight="700" font-size="28">What left the device</text>
+  <text x="1018" y="62" fill="#e6c98e" font-size="15" text-anchor="end">Illustrative service record</text></g>
+  <path d="M62 93h956" stroke="#706d62"/>
+  <!-- The device boundary falls in the space between the two slips. -->
+  <path d="M538 145v139m0 92v213" stroke="#baae95" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <g transform="translate(74 167) rotate(-2 198 198)">
+    <path d="M9 9h395v390H9Z" fill="url(#hatch)"/>
+    <use href="#slip"/>
+    <g font-family="Arial, sans-serif" fill="#242622">
+      <text x="24" y="31" font-size="13" letter-spacing="1.8">ORIGINAL NOTE</text>
+      <text x="24" y="66" font-size="31" font-weight="700">On the device</text>
+      <text x="24" y="117" font-size="14" letter-spacing="1.5">CUSTOMER / SITE</text>
+      <text x="24" y="153" font-size="26">Maya Reed</text>
+      <text x="24" y="187" font-size="26">14 Elm Lane</text>
+    </g>
+    <use href="#reading"/>
+  </g>
+  <g transform="translate(613 169) rotate(2 198 198)">
+    <path d="M9 9h395v390H9Z" fill="url(#hatch)"/>
+    <use href="#slip"/>
+    <path d="M0 0h395v8H0Z" fill="#efab32"/>
+    <g font-family="Arial, sans-serif" fill="#242622">
+      <text x="24" y="31" font-size="13" letter-spacing="1.8">CUSTOMER UPDATE REQUEST</text>
+      <text x="24" y="66" font-size="31" font-weight="700">Sent to the cloud</text>
+      <text x="24" y="117" font-size="14" letter-spacing="1.5">CUSTOMER / SITE</text>
+      <path d="M24 128h102v30H24zM24 163h132v30H24z" fill="#f6bf57"/>
+      <text x="32" y="150" font-size="21" font-family="monospace">[NAME]</text>
+      <text x="32" y="185" font-size="21" font-family="monospace">[ADDRESS]</text>
+    </g>
+    <use href="#reading"/>
+  </g>
+  <g fill="none" stroke="#ffba45" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M491 333h89m-16-16 17 16-17 16"/></g>
+  <path d="M62 624h956" stroke="#706d62"/>
+  <text x="62" y="669" font-family="Arial, sans-serif" font-size="23" fill="#f6efe2">The reading travels. The customer’s details stay on the device.</text>
+</svg>

@@ -3,7 +3,7 @@ import { Cpu, ListChecks, LoaderCircle, Mic, ShieldCheck, TriangleAlert, WifiOff
 import { SAFETY_DISCLAIMER } from '../lib/report-text';
 import { paths } from '../lib/router';
 import { Link } from '../ui/primitives';
-import { BrandMark } from '../components/AppShell';
+import { Wordmark } from '../components/Brand';
 import { GoogleIcon } from '../components/Account';
 import { authErrorText, continueAsGuest, signInWithGoogle } from '../lib/session';
 
@@ -32,10 +32,7 @@ export function Welcome() {
   return (
     <div className="welcome">
       <section className="welcome-art">
-        <div className="row">
-          <BrandMark />
-          <strong style={{ fontSize: '1.1rem' }}>Crawlspace</strong>
-        </div>
+        <Wordmark height={34} />
         <div className="stack">
           <h1>Write the report before you climb out of the crawlspace.</h1>
           <p>
@@ -59,6 +56,17 @@ export function Welcome() {
         </p>
       </section>
       <section className="welcome-panel">
+        <figure className="story">
+          <img
+            src="/illustrations/a-second-pair-of-eyes-720.webp"
+            srcSet="/illustrations/a-second-pair-of-eyes-720.webp 720w, /illustrations/a-second-pair-of-eyes-1200.webp 1200w"
+            sizes="(min-width: 900px) 440px, 100vw"
+            width={1200}
+            height={800}
+            alt="A heating engineer kneels by a boiler and dictates a reading into her phone, while the customer's cat studies the pressure gauge."
+          />
+          <figcaption>There's no signal downstairs. Ari dictates the reading anyway, and the report is ready before she packs up.</figcaption>
+        </figure>
         <div className="stack-sm">
           <h2>Get started</h2>
           <p className="muted">Sign in to keep your jobs on every device, or try it straight away as a guest.</p>

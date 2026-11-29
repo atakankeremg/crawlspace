@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LoaderCircle, MapPinOff } from 'lucide-react';
+import { MapPinOff } from 'lucide-react';
+import { LogoMark } from './components/Brand';
 import { AppShell } from './components/AppShell';
 import { loadRemoteConfig } from './lib/firebase';
 import { paths, useRoute } from './lib/router';
@@ -26,12 +27,7 @@ function Page() {
   const recordsReady = [customers.use(), suppliers.use(), invoices.use(), expenses.use()].every((r) => r.ready);
   // Never show "all clear" or empty states before the first snapshot (from cache or server) arrives.
   if ((!ready || !recordsReady) && route.name !== 'settings') {
-    return (
-      <div className="empty" style={{ minHeight: '50dvh', justifyContent: 'center' }}>
-        <LoaderCircle className="spin" aria-hidden="true" />
-        <p>Loading your records…</p>
-      </div>
-    );
+    return <QuietLoading />;
   }
   switch (route.name) {
     case 'today':
@@ -74,6 +70,21 @@ function Page() {
 }
 
 /** Start-up screen; on a weak signal, restoring the session can take a while, so say so. */
+/** Waiting for the first records: nothing for a moment (no flash), then the mark, quietly. */
+function QuietLoading() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setShow(true), 700);
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <div className="splash splash-inline" role="status" style={{ opacity: show ? 1 : 0 }}>
+      <LogoMark size={44} className="splash-mark" />
+      <span className="sr-only">Loading your records</span>
+    </div>
+  );
+}
+
 function Starting() {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -81,8 +92,8 @@ function Starting() {
     return () => window.clearTimeout(t);
   }, []);
   return (
-    <div className="empty" style={{ minHeight: '100dvh', justifyContent: 'center' }} role="status">
-      <LoaderCircle className="spin" aria-hidden="true" />
+    <div className="splash" role="status">
+      <LogoMark size={72} className="splash-mark" />
       {slow ? <p>Restoring your session. The signal looks weak; this can take up to a minute.</p> : <span className="sr-only">Loading Crawlspace</span>}
     </div>
   );

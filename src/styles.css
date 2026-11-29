@@ -43,6 +43,9 @@
   --gap: 16px;
   --nav-w: 264px;
   --topbar-h: 60px;
+  /* Brand colours from the Crawlspace identity, for the light and the dark theme. */
+  --logo-ink: light-dark(#14181d, #f7f5ef);
+  --logo-accent: light-dark(#a65006, #ffb31a);
   --font-sans: 'Manrope Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --font-display: 'Plus Jakarta Sans Variable', 'Manrope Variable', 'Segoe UI', system-ui, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
@@ -3275,5 +3278,106 @@ h3 {
 .mono,
 .ledger-time {
   font-family: var(--mono);
+}
+
+/* ---------- Identity: logo and illustrations ---------- */
+.brand-lockup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.brand-lockup .wordmark {
+  display: block;
+  width: auto;
+  max-width: 100%;
+}
+.brand-logo {
+  flex-shrink: 0;
+}
+.welcome-art {
+  --logo-ink: #f7f5ef;
+  --logo-accent: #ffb31a;
+}
+.story {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.story img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: #f6f1e6;
+}
+.story figcaption {
+  font-size: 0.86rem;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.story figcaption strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.story-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: center;
+}
+@media (min-width: 900px) {
+  .story-row {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+}
+.diagram {
+  max-width: 860px;
+  margin: 0 auto var(--gap);
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: #252622;
+}
+.diagram img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.splash {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink-2);
+  transition: opacity 0.3s ease;
+}
+.splash-inline {
+  min-height: 50dvh;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .splash-mark path:last-child {
+    transform-origin: 46px 39px;
+    animation: splash-bar 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+  }
+}
+@keyframes splash-bar {
+  from {
+    transform: rotate(-18deg);
+    opacity: 0.55;
+  }
+  to {
+    transform: rotate(0);
+    opacity: 1;
+  }
 }
 

@@ -30,7 +30,7 @@ export default defineConfig({
         name: 'Crawlspace: offline field reports',
         short_name: 'Crawlspace',
         description: 'Turn rough site notes into complete work reports on-device with Gemini Nano. Works with no signal.',
-        theme_color: '#1d2430',
+        theme_color: '#14181d',
         background_color: '#f6f5f1',
         display: 'standalone',
         start_url: '/',
@@ -44,7 +44,7 @@ export default defineConfig({
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

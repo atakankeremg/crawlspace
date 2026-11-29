@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useOnline } from '../lib/hooks';
+import { LogoMark, Wordmark } from './Brand';
 import { isEmptyDraft, openFollowUps, openHazardCount } from '../lib/insights';
 import { invoiceState } from '../lib/money';
 import { invoices } from '../lib/records';
@@ -54,16 +55,9 @@ interface NavItem {
   alert?: boolean;
 }
 
+/** The Crawlspace "C" mark, sized for the sidebar, documents and the welcome screen. */
 export function BrandMark() {
-  return (
-    <span className="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 32 32">
-        <path d="M4 14 16 5l12 9v13H4z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
-        <path d="M4 21h24" stroke="currentColor" strokeWidth="2.4" />
-        <circle cx="16" cy="25" r="1.9" fill="currentColor" />
-      </svg>
-    </span>
-  );
+  return <LogoMark size={34} className="brand-logo" />;
 }
 
 /** Phone navigation: the main places one thumb-tap away, with Quick note in the middle. */
@@ -142,9 +136,8 @@ function Nav({ onNavigate, onQuickNote }: { onNavigate?: () => void; onQuickNote
   return (
     <nav className="nav" aria-label="Main">
       <Link to={paths.today} className="brand" onNavigate={onNavigate}>
-        <BrandMark />
-        <span>
-          <span className="brand-name">Crawlspace</span>
+        <span className="brand-lockup">
+          <Wordmark height={26} />
           <span className="brand-tag">Field reports, no signal needed</span>
         </span>
       </Link>
