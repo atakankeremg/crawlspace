@@ -10,6 +10,7 @@ import {
   Lock,
   Mail,
   Printer,
+  ReceiptText,
   RotateCcw,
   ScanLine,
   ShieldCheck,
@@ -37,6 +38,17 @@ import { useSettings } from '../lib/settings';
 import { removeJob, saveJob, takeAutoReport, takePendingNameplate, useStore } from '../lib/store';
 import type { Customer, HazardResolution, Job, LedgerEntry, Signatures } from '../lib/types';
 import { SignaturePad } from '../components/SignaturePad';
+import { ServiceFormDocument } from '../components/Documents';
+import { emailDocument, serviceEmailText } from '../lib/documents';
+import { usePrintDocument } from '../lib/print';
+import { customerForJob } from '../lib/billing';
+import { invoiceTotals } from '../lib/money';
+import { customers, invoices } from '../lib/records';
+import { useMoney } from '../lib/use-money';
+import { InvoiceStatusChip, NewInvoiceDialog } from './Invoices';
+import { NumberField, TextField } from '../ui/fields';
+import { mask, normalize, rule } from '../lib/validate';
+import { CUSTOMER_RULES } from '../lib/form-rules';
 import { ConfirmDialog, Dialog, DialogHead, Empty, Link, SignedChip, StateChip } from '../ui/primitives';
 import { toast } from '../ui/toast';
 
@@ -95,6 +107,8 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
   const [withNameplate, setWithNameplate] = useState(false);
   const [dictating, setDictating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [printEl, print] = usePrintDocument();
+  const customerList = customers.use().items;
   const elapsed = useElapsed(busy !== null);
   const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -259,7 +273,8 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
       ? `mailto:${encodeURIComponent(draft.customer.email)}?subject=${encodeURIComponent(draft.customerUpdate.subject)}&body=${encodeURIComponent(draft.customerUpdate.message)}`
       : '';
   const reporting = reportRun;
-  const ckey = customerKey(draft);
+  const ckey = customerForJob(draft, customerList)?.id ?? customerKey(draft);
+  const printService = () => print(<ServiceFormDocument job={draft} settings={settings} />, `Service report ${jobTitle(draft)}`);
 
   return (
     <>
@@ -301,8 +316,8 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
           <button type="button" className="btn btn-ghost" onClick={() => void copy('report')} disabled={!draft.report}>
             <Copy aria-hidden="true" /> Copy report
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => window.print()} disabled={!draft.report}>
-            <Printer aria-hidden="true" /> Print / PDF
+          <button type="button" className="btn btn-ghost" onClick={printService} disabled={!draft.report}>
+            <Printer aria-hidden="true" /> Service report
           </button>
           <button type="button" className="icon-btn" popoverTarget="job-menu" aria-label="More actions">
             <EllipsisVertical />
@@ -323,6 +338,18 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
               }}
             >
               <RotateCcw aria-hidden="true" /> Rewrite report
+            </button>
+            <button
+              type="button"
+              className="menu-item"
+              disabled={!draft.report}
+              onClick={() => {
+                menuRef.current?.hidePopover();
+                const { subject, body } = serviceEmailText(draft, settings);
+                emailDocument(draft.customer.email, subject, body);
+              }}
+            >
+              <Mail aria-hidden="true" /> Email service report
             </button>
             <div className="menu-sep" />
             <button
@@ -465,6 +492,8 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
             }}
           />
 
+          <BillingCard draft={draft} onHours={(labourHours) => commit((cur) => ({ ...cur, labourHours }), true)} />
+
           <section className="card no-print" aria-labelledby="cust-h">
             <div className="card-head">
               <div className="grow">
@@ -474,22 +503,31 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
                 </p>
               </div>
             </div>
-            <label className="field">
-              Name
-              <input className="input" value={draft.customer.name} maxLength={200} onChange={(e) => setCustomer({ name: e.target.value })} readOnly={locked} autoComplete="off" />
-            </label>
-            <label className="field">
-              Address
-              <input className="input" value={draft.customer.address} maxLength={400} onChange={(e) => setCustomer({ address: e.target.value })} readOnly={locked} autoComplete="off" />
-            </label>
-            <label className="field">
-              Email
-              <input className="input" type="email" value={draft.customer.email} maxLength={320} onChange={(e) => setCustomer({ email: e.target.value })} readOnly={locked} autoComplete="off" />
-            </label>
-            <label className="field">
-              Phone
-              <input className="input" type="tel" value={draft.customer.phone} maxLength={40} onChange={(e) => setCustomer({ phone: e.target.value })} readOnly={locked} autoComplete="off" />
-            </label>
+            <TextField
+              label="Name"
+              list="job-customer-names"
+              value={draft.customer.name}
+              maxLength={200}
+              readOnly={locked}
+              validate={rule.name('the customer name', false)}
+              normalize={normalize.name}
+              hint={!locked && customerList.length > 0 && !draft.customerId ? 'Start typing to pick a saved customer.' : undefined}
+              onChange={(name) => {
+                const rec = customerList.find((c) => c.name === name);
+                if (rec) commit((d) => ({ ...d, customerId: rec.id, customer: { name: rec.name, address: rec.address, email: rec.email, phone: rec.phone } }), true);
+                else setCustomer({ name });
+              }}
+            />
+            <datalist id="job-customer-names">
+              {customerList.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.company || c.address}
+                </option>
+              ))}
+            </datalist>
+            <TextField label="Address" rows={2} value={draft.customer.address} maxLength={400} readOnly={locked} normalize={normalize.multiline} onChange={(address) => setCustomer({ address })} />
+            <TextField label="Email" type="email" inputMode="email" value={draft.customer.email} maxLength={254} readOnly={locked} validate={CUSTOMER_RULES.email} normalize={normalize.email} onChange={(email) => setCustomer({ email })} />
+            <TextField label="Phone" type="tel" inputMode="tel" value={draft.customer.phone} maxLength={24} readOnly={locked} validate={CUSTOMER_RULES.phone} mask={mask.phone} normalize={normalize.phone} onChange={(phone) => setCustomer({ phone })} />
           </section>
 
           <div className="no-print">
@@ -504,7 +542,7 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
           {SAFETY_DISCLAIMER}
           <span className="print-only">
             {' '}
-            Job reference {draft.id.slice(0, 8).toUpperCase()} · printed from Crawlspace.
+            Job reference {draft.id.replaceAll('-', '').slice(-8).toUpperCase()} · printed from Crawlspace.
           </span>
         </span>
       </p>
@@ -521,6 +559,7 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
           toast('Job deleted');
         }}
       />
+      {printEl}
     </>
   );
 }
@@ -779,3 +818,47 @@ function CustomerUpdateCard({
     </section>
   );
 }
+
+/** Time on site and billing for the job: create the invoice, or see where it stands. */
+function BillingCard({ draft, onHours }: { draft: Job; onHours: (hours: number | undefined) => void }) {
+  const invoiceList = invoices.use().items;
+  const money = useMoney();
+  const [creating, setCreating] = useState(false);
+  const [now] = useState(() => Date.now());
+  if (!draft.report) return null;
+  const billed = invoiceList.filter((i) => i.jobId === draft.id && i.status !== 'void');
+  return (
+    <section className="card no-print" aria-labelledby="bill-h">
+      <div className="card-head" style={{ padding: 0 }}>
+        <div className="grow">
+          <h2 id="bill-h">Billing</h2>
+          <p className="muted small">{billed.length ? 'This job has been invoiced.' : draft.signedOff ? 'Signed off and ready to invoice.' : 'Invoice the job once it is signed off.'}</p>
+        </div>
+      </div>
+      <div style={{ maxWidth: 220 }}>
+        <NumberField label="Time on site" suffix="h" value={draft.labourHours} min={0.25} max={200} placeholder="e.g. 1.5" disabled={billed.some((i) => i.status !== 'draft')} onChange={(v) => onHours(v === undefined ? undefined : Math.min(200, Math.max(0, v)))} />
+      </div>
+      {billed.length > 0 ? (
+        <ul className="rows">
+          {billed.map((i) => (
+            <li key={i.id}>
+              <Link to={paths.invoice(i.id)} className="row-link">
+                <span className="row-title mono">{i.number}</span>
+                <span className="row-sub">
+                  <InvoiceStatusChip invoice={i} now={now} />
+                </span>
+                <span className="row-side num">{money(invoiceTotals(i).totalCents)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <button type="button" className="btn btn-primary wide" disabled={!draft.signedOff} onClick={() => setCreating(true)}>
+          <ReceiptText aria-hidden="true" /> Create invoice
+        </button>
+      )}
+      <NewInvoiceDialog open={creating} onClose={() => setCreating(false)} job={draft} />
+    </section>
+  );
+}
+

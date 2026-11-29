@@ -63,7 +63,7 @@ export interface Bar {
   label: string;
   value: number;
   display: string;
-  color: string;
+  color?: string;
 }
 
 export function HBars({ bars, label }: { bars: Bar[]; label: string }) {
@@ -74,7 +74,7 @@ export function HBars({ bars, label }: { bars: Bar[]; label: string }) {
         <li key={b.key}>
           <span className="hbar-label">{b.label}</span>
           <span className="hbar-track" aria-hidden="true">
-            <span className="hbar-fill" style={{ width: `${Math.max(2, (b.value / max) * 100)}%`, background: b.color }} />
+            <span className="hbar-fill" style={{ width: `${Math.max(2, (b.value / max) * 100)}%`, background: b.color ?? 'var(--accent)' }} />
           </span>
           <span className="hbar-value num">{b.display}</span>
         </li>
@@ -82,3 +82,65 @@ export function HBars({ bars, label }: { bars: Bar[]; label: string }) {
     </ul>
   );
 }
+
+export interface ColumnSeries {
+  key: string;
+  label: string;
+  color: string;
+}
+
+/**
+ * Grouped columns per period (e.g. revenue and costs per month), with a
+ * visually hidden table carrying the same figures for screen readers.
+ */
+export function Columns({ points, series, label, format }: { points: { key: string; label: string; values: number[] }[]; series: ColumnSeries[]; label: string; format: (v: number) => string }) {
+  const max = Math.max(1, ...points.flatMap((p) => p.values));
+  return (
+    <figure className="columns">
+      <div className="columns-plot" aria-hidden="true">
+        {points.map((p) => (
+          <div key={p.key} className="columns-group">
+            <div className="columns-bars">
+              {p.values.map((v, i) => (
+                <span key={series[i].key} className="columns-bar" style={{ height: `${Math.max(1, (v / max) * 100)}%`, background: series[i].color }} title={`${series[i].label} ${p.label}: ${format(v)}`} />
+              ))}
+            </div>
+            <span className="columns-label">{p.label}</span>
+          </div>
+        ))}
+      </div>
+      <figcaption className="legend">
+        {series.map((s) => (
+          <span key={s.key}>
+            <i style={{ background: s.color }} aria-hidden="true" />
+            {s.label}
+          </span>
+        ))}
+      </figcaption>
+      <table className="sr-only">
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Period</th>
+            {series.map((s) => (
+              <th key={s.key} scope="col">
+                {s.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((p) => (
+            <tr key={p.key}>
+              <th scope="row">{p.label}</th>
+              {p.values.map((v, i) => (
+                <td key={series[i].key}>{format(v)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+

@@ -219,10 +219,23 @@ export interface LedgerStats {
   onDeviceShare: number;
   avgOnDeviceMs: number;
   avgCloudMs: number;
-  cloudCalls: { job: Job; entry: LedgerEntry }[];
+  cloudCalls: { source: LedgerSource; entry: LedgerEntry }[];
 }
 
-export function ledgerStats(jobs: Job[]): LedgerStats {
+/** Anything that carries a data ledger: jobs, expenses (receipts), invoices, or session-only steps. */
+export interface LedgerSource {
+  kind: 'job' | 'expense' | 'invoice' | 'session';
+  id: string;
+  title: string;
+  ledger: LedgerEntry[];
+}
+
+export function jobSources(jobs: Job[]): LedgerSource[] {
+  return jobs.map((j) => ({ kind: 'job', id: j.id, title: jobTitle(j), ledger: j.ledger }));
+}
+
+export function ledgerStats(jobsOrSources: Job[] | LedgerSource[], extra: LedgerSource[] = []): LedgerStats {
+  const jobs: LedgerSource[] = [...(jobsOrSources.length && 'kind' in jobsOrSources[0] ? (jobsOrSources as LedgerSource[]) : jobSources(jobsOrSources as Job[])), ...extra];
   let onDevice = 0;
   let inCloud = 0;
   let rules = 0;
@@ -247,7 +260,7 @@ export function ledgerStats(jobs: Job[]): LedgerStats {
         sentChars += e.sentChars;
         // The customer update redacts the finished report separately from the note.
         if (e.step === 'customer_update') redactions += e.redactions ?? 0;
-        cloudCalls.push({ job, entry: e });
+        cloudCalls.push({ source: job, entry: e });
       }
     }
   }

@@ -7,7 +7,7 @@ import { writeFile } from 'node:fs/promises';
 
 const base = (process.argv[2] || 'https://crawlspace-ai.web.app').replace(/\/+$/, '');
 const chromePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const routes = ['/', '/jobs', '/follow-ups', '/customers', '/equipment', '/privacy', '/settings', '/nope'];
+const routes = ['/', '/jobs', '/follow-ups', '/invoices', '/expenses', '/reports', '/customers', '/suppliers', '/equipment', '/privacy', '/settings', '/nope'];
 const sizes = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
 
 const browser = await chromium.launch({ executablePath: chromePath, headless: true });
@@ -34,6 +34,14 @@ for (const theme of ['light', 'dark']) {
       const s = JSON.parse(localStorage.getItem('crawlspace.settings.v1') || '{}');
       localStorage.setItem('crawlspace.settings.v1', JSON.stringify({ ...s, theme: t }));
     }, theme);
+    // Fill every screen with the fictional sample company.
+    await page.goto(`${base}/settings`, { waitUntil: 'load' });
+    const load = page.getByRole('button', { name: 'Load sample company' });
+    await load.waitFor({ timeout: 20000 });
+    await load.click();
+    await page.getByRole('button', { name: 'Remove sample data' }).waitFor({ timeout: 20000 });
+    // Let the writes reach the local database before the next full page load.
+    await page.waitForTimeout(4000);
 
     for (const route of routes) {
       await page.goto(`${base}${route}`, { waitUntil: 'load' });
@@ -41,6 +49,21 @@ for (const theme of ['light', 'dark']) {
       await page.waitForTimeout(900);
       report.push(await audit(page, route, theme, sizeName, errors));
     }
+    // A draft invoice (editable lines), the expense form and the customer form, with errors shown.
+    await page.goto(`${base}/invoices?status=draft`, { waitUntil: 'load' });
+    await page.locator('tbody a').first().click();
+    await page.waitForSelector('text=Edit draft', { timeout: 15000 });
+    report.push(await audit(page, '/invoices/:draft', theme, sizeName, errors));
+    await page.goto(`${base}/expenses`, { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Add expense' }).click();
+    await page.getByRole('button', { name: 'Save expense' }).click();
+    await page.waitForSelector('dialog[open] .field-error');
+    report.push(await audit(page, 'expense-dialog-errors', theme, sizeName, errors));
+    await page.goto(`${base}/customers`, { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'New customer' }).click();
+    await page.getByRole('button', { name: 'Save customer' }).click();
+    await page.waitForSelector('dialog[open] .field-error');
+    report.push(await audit(page, 'customer-dialog-errors', theme, sizeName, errors));
     // A blank job page and the quick note dialog.
     await page.goto(`${base}/jobs`, { waitUntil: 'load' });
     await page.getByRole('button', { name: 'New job' }).first().click();

@@ -44,7 +44,7 @@ service cloud.firestore {
         && d.keys().hasOnly(['id', 'createdAt', 'updatedAt', 'title', 'customer', 'language', 'rawNote', 'photos',
                              'report', 'reportCustomer', 'reportEditedAt', 'nameplate', 'hazards', 'customerUpdate',
                              'customerUpdateQueued', 'customerUpdateError', 'ledger', 'signedOff', 'followUpsDone',
-                             'signatures', 'reopenedAt'])
+                             'signatures', 'reopenedAt', 'customerId', 'labourHours', 'demo'])
         && d.id == jobId && jobId.matches('[0-9a-f-]{36}')
         && d.createdAt is int && d.updatedAt is int
         && str(d.title, 500) && str(d.language, 40) && str(d.rawNote, 20000)
@@ -61,7 +61,65 @@ service cloud.firestore {
         && (!('signedOff' in d) || d.signedOff is int)
         && (!('followUpsDone' in d) || arr(d.followUpsDone, 100))
         && (!('signatures' in d) || signaturesOk(d.signatures))
-        && (!('reopenedAt' in d) || d.reopenedAt is int);
+        && (!('reopenedAt' in d) || d.reopenedAt is int)
+        && (!('customerId' in d) || str(d.customerId, 64))
+        && (!('labourHours' in d) || (d.labourHours is number && d.labourHours >= 0 && d.labourHours <= 200))
+        && (!('demo' in d) || d.demo is bool);
+    }
+
+    // ---------- Business records ----------
+    function idOk(d, id) {
+      return d.id == id && id.matches('[0-9a-f-]{36}') && d.createdAt is int && d.updatedAt is int
+        && (!('demo' in d) || d.demo is bool);
+    }
+    function moneyOk(v) {
+      return v is int && v >= -100000000000 && v <= 100000000000;
+    }
+    function linesOk(l) {
+      return l is list && l.size() <= 60;
+    }
+    function customerRecordOk(d, id) {
+      return idOk(d, id)
+        && d.keys().hasOnly(['id', 'createdAt', 'updatedAt', 'name', 'company', 'email', 'phone', 'address', 'taxId', 'notes', 'demo'])
+        && str(d.name, 200) && str(d.company, 200) && str(d.email, 320) && str(d.phone, 40)
+        && str(d.address, 400) && str(d.taxId, 60) && str(d.notes, 2000);
+    }
+    function supplierOk(d, id) {
+      return idOk(d, id)
+        && d.keys().hasOnly(['id', 'createdAt', 'updatedAt', 'name', 'contact', 'email', 'phone', 'address', 'taxId', 'category', 'notes', 'demo'])
+        && str(d.name, 200) && str(d.contact, 200) && str(d.email, 320) && str(d.phone, 40)
+        && str(d.address, 400) && str(d.taxId, 60) && str(d.category, 20) && str(d.notes, 2000);
+    }
+    function expenseOk(d, id) {
+      return idOk(d, id)
+        && d.keys().hasOnly(['id', 'createdAt', 'updatedAt', 'date', 'supplierId', 'supplierName', 'category', 'reference',
+                             'lines', 'taxCents', 'jobId', 'paid', 'receipt', 'notes', 'ledger', 'demo'])
+        && d.date is int && str(d.supplierName, 200) && str(d.category, 20) && str(d.reference, 120)
+        && linesOk(d.lines) && moneyOk(d.taxCents) && d.paid is bool && str(d.notes, 2000) && arr(d.ledger, 20)
+        && (!('supplierId' in d) || str(d.supplierId, 64))
+        && (!('jobId' in d) || str(d.jobId, 64))
+        && (!('receipt' in d) || (str(d.receipt, 120000) && d.receipt.matches('data:image/jpeg;base64,.*')));
+    }
+    function invoiceOk(d, id) {
+      return idOk(d, id)
+        && d.keys().hasOnly(['id', 'createdAt', 'updatedAt', 'number', 'issueDate', 'dueDate', 'customerId', 'customer', 'jobId',
+                             'lines', 'taxRate', 'notes', 'status', 'sentAt', 'paidAt', 'paymentMethod', 'ledger', 'demo'])
+        && str(d.number, 40) && d.issueDate is int && d.dueDate is int && customerOk(d.customer)
+        && linesOk(d.lines) && d.taxRate is number && d.taxRate >= 0 && d.taxRate <= 50
+        && str(d.notes, 2000) && d.status in ['draft', 'sent', 'paid', 'void'] && arr(d.ledger, 20)
+        && (!('customerId' in d) || str(d.customerId, 64))
+        && (!('jobId' in d) || str(d.jobId, 64))
+        && (!('sentAt' in d) || d.sentAt is int)
+        && (!('paidAt' in d) || d.paidAt is int)
+        && (!('paymentMethod' in d) || d.paymentMethod in ['bank_transfer', 'card', 'cash', 'other']);
+    }
+    function businessOk(b) {
+      return b is map
+        && b.keys().hasOnly(['address', 'email', 'phone', 'taxId', 'currency', 'taxLabel', 'taxRate', 'labourRateCents',
+                             'calloutCents', 'paymentTermsDays', 'invoicePrefix', 'paymentDetails'])
+        && str(b.address, 300) && str(b.email, 200) && str(b.phone, 40) && str(b.taxId, 60)
+        && str(b.currency, 3) && str(b.taxLabel, 20) && b.taxRate is number && moneyOk(b.labourRateCents)
+        && moneyOk(b.calloutCents) && b.paymentTermsDays is int && str(b.invoicePrefix, 12) && str(b.paymentDetails, 400);
     }
     function sigOk(s, key) {
       return !(key in s) || (str(s[key], 80000) && s[key].matches('data:image/png;base64,.*'));
@@ -72,7 +130,8 @@ service cloud.firestore {
         && (!('customerName' in s) || str(s.customerName, 200));
     }
     function settingsOk(s) {
-      return s.keys().hasOnly(['profile', 'theme', 'accent', 'density', 'aiMode', 'cloudVoice', 'dictationLang', 'defaultLanguage', 'autoReport'])
+      return s.keys().hasOnly(['profile', 'theme', 'accent', 'density', 'aiMode', 'cloudVoice', 'dictationLang', 'defaultLanguage', 'autoReport', 'business'])
+        && (!('business' in s) || businessOk(s.business))
         && s.profile is map && s.profile.keys().hasOnly(['name', 'company', 'trade'])
         && str(s.profile.name, 120) && str(s.profile.company, 120) && str(s.profile.trade, 120)
         && s.theme in ['system', 'light', 'dark']
@@ -88,6 +147,22 @@ service cloud.firestore {
       allow create: if isOwner(uid) && jobOk(request.resource.data, jobId);
       allow update: if isOwner(uid) && jobOk(request.resource.data, jobId)
         && request.resource.data.createdAt == resource.data.createdAt;
+    }
+    match /users/{uid}/customers/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && customerRecordOk(request.resource.data, id);
+    }
+    match /users/{uid}/suppliers/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && supplierOk(request.resource.data, id);
+    }
+    match /users/{uid}/expenses/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && expenseOk(request.resource.data, id);
+    }
+    match /users/{uid}/invoices/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && invoiceOk(request.resource.data, id);
     }
     // Per-user preferences (theme, AI mode, profile), synced across devices.
     match /users/{uid}/meta/settings {

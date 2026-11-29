@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, CalendarClock, ClipboardList, Cloud, Cpu, FileText, ListChecks, LoaderCircle, Mic, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Building2, CalendarClock, ClipboardList, Cloud, Cpu, FileText, ListChecks, LoaderCircle, Mic, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react';
 import { GettingStarted } from '../components/GettingStarted';
 import { JobRow } from '../components/JobRow';
 import { allFollowUps, equipmentFrom, formatSeconds, jobTitle, ledgerStats, overview, relativeTime, serviceDue } from '../lib/insights';
@@ -12,6 +12,11 @@ import { getJobs, setFollowUpDone, useStore } from '../lib/store';
 import { useNanoStatus } from '../lib/hooks';
 import { toast } from '../ui/toast';
 import { Link, Stat } from '../ui/primitives';
+import { Columns } from '../components/Charts';
+import { monthlySeries, periodOf, profitAndLoss, receivablesAging } from '../lib/finance';
+import { expenses, invoices } from '../lib/records';
+import { useMoney } from '../lib/use-money';
+import { loadDemoCompany } from '../lib/demo';
 
 function greeting(d = new Date()): string {
   const h = d.getHours();
@@ -71,7 +76,7 @@ export function Today() {
     <>
       <section className="hello">
         <div>
-          <div className="eyebrow" style={{ color: '#9aa0ab' }}>
+          <div className="eyebrow">
             {today}
           </div>
           <h1 tabIndex={-1}>
@@ -122,6 +127,21 @@ export function Today() {
             </div>
           </div>
           <SamplePicker />
+          <div className="sample-company">
+            <div className="grow">
+              <strong>Or explore a whole sample business</strong>
+              <p className="muted small">Six months of fictional jobs, customers, suppliers, invoices and expenses, so the reports have something to show. Remove it in Settings at any time.</p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                toast(`Sample company loaded: ${loadDemoCompany()} records`);
+              }}
+            >
+              <Building2 aria-hidden="true" /> Load sample company
+            </button>
+          </div>
         </section>
       ) : (
         <div className="split">
@@ -142,6 +162,7 @@ export function Today() {
           </section>
 
           <aside>
+            <BusinessCard now={now} />
             <section className="card" aria-labelledby="hy-h">
               <div className="card-head">
                 <div className="grow">
@@ -266,3 +287,62 @@ export function Today() {
     </>
   );
 }
+
+/** This month's money at a glance, with the last six months for context. */
+function BusinessCard({ now }: { now: Date }) {
+  const invoiceList = invoices.use().items;
+  const expenseList = expenses.use().items;
+  const money = useMoney();
+  if (invoiceList.length === 0 && expenseList.length === 0) return null;
+  const pl = profitAndLoss(invoiceList, expenseList, periodOf('this_month', now));
+  const aging = receivablesAging(invoiceList, now.getTime());
+  const series = monthlySeries(invoiceList, expenseList, 6, now);
+  return (
+    <section className="card" aria-labelledby="biz-h">
+      <div className="card-head" style={{ padding: 0 }}>
+        <div className="grow">
+          <h2 id="biz-h">Business this month</h2>
+          <p className="muted small">From your invoices and expenses, before tax.</p>
+        </div>
+        <Link to={paths.reports} className="btn btn-quiet btn-sm">
+          Reports <ArrowRight aria-hidden="true" />
+        </Link>
+      </div>
+      <dl className="kv kv-rows">
+        <div>
+          <dt>Revenue</dt>
+          <dd>{money(pl.revenueCents)}</dd>
+        </div>
+        <div>
+          <dt>Costs</dt>
+          <dd>{money(pl.directCostCents + pl.overheadCents)}</dd>
+        </div>
+        <div>
+          <dt>
+            <strong>Net profit</strong>
+          </dt>
+          <dd className={pl.netProfitCents < 0 ? 'bad-text' : ''}>{money(pl.netProfitCents)}</dd>
+        </div>
+        <div>
+          <dt>Owed to you</dt>
+          <dd>
+            <Link to={paths.invoices(aging.overdue.length ? 'overdue' : 'unpaid')} className={aging.overdue.length ? 'bad-text' : ''}>
+              {money(aging.totalCents)}
+              {aging.overdue.length > 0 && ` · ${aging.overdue.length} overdue`}
+            </Link>
+          </dd>
+        </div>
+      </dl>
+      <Columns
+        label="Revenue and costs, last six months"
+        format={(v) => money(v)}
+        series={[
+          { key: 'rev', label: 'Revenue', color: 'var(--accent)' },
+          { key: 'cost', label: 'Costs', color: 'var(--cloud)' },
+        ]}
+        points={series.map((x) => ({ key: x.key, label: x.label, values: [x.revenueCents, x.costCents] }))}
+      />
+    </section>
+  );
+}
+

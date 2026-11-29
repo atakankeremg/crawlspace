@@ -3,7 +3,7 @@ export type StepWhere = 'on_device' | 'in_cloud' | 'rules';
 
 export interface LedgerEntry {
   id: string;
-  step: 'structure' | 'nameplate' | 'safety' | 'redact' | 'customer_update' | 'dictation';
+  step: 'structure' | 'nameplate' | 'safety' | 'redact' | 'customer_update' | 'dictation' | 'receipt' | 'invoice_lines' | 'business_summary';
   label: string;
   where: StepWhere;
   /** What did the work: "Gemini Nano", a cloud model name, "Chrome speech" or "Rules". */
@@ -124,4 +124,110 @@ export interface Job {
   reportEditedAt?: number;
   /** Follow-up texts the technician has ticked off. */
   followUpsDone?: string[];
+  /** The customer record this job belongs to, when it was started from one. */
+  customerId?: string;
+  /** Labour time on site, in hours, used for the invoice. */
+  labourHours?: number;
+  /** Part of the sample company loaded for evaluation. */
+  demo?: boolean;
+}
+
+// ---------- Business records ----------
+// Money is stored as integer minor units (cents/pence) to avoid floating-point drift.
+
+export interface CustomerRecord {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  name: string;
+  company: string;
+  email: string;
+  phone: string;
+  address: string;
+  taxId: string;
+  notes: string;
+  /** Part of the sample company loaded for evaluation. */
+  demo?: boolean;
+}
+
+export type ExpenseCategory = 'parts' | 'materials' | 'fuel' | 'tools' | 'subcontract' | 'vehicle' | 'office' | 'other';
+
+export interface Supplier {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  name: string;
+  contact: string;
+  email: string;
+  phone: string;
+  address: string;
+  taxId: string;
+  category: ExpenseCategory;
+  notes: string;
+  demo?: boolean;
+}
+
+export interface ExpenseLine {
+  description: string;
+  qty: number;
+  unitCents: number;
+}
+
+export interface Expense {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  /** Date on the receipt or bill. */
+  date: number;
+  supplierId?: string;
+  supplierName: string;
+  category: ExpenseCategory;
+  reference: string;
+  lines: ExpenseLine[];
+  /** Tax charged on the receipt, in minor units. */
+  taxCents: number;
+  /** Job this cost belongs to, for job profitability. */
+  jobId?: string;
+  paid: boolean;
+  /** Small receipt photo thumbnail (JPEG data URL). */
+  receipt?: string;
+  notes: string;
+  /** AI steps run for this record (receipt reading), for the data ledger. */
+  ledger: LedgerEntry[];
+  demo?: boolean;
+}
+
+export type InvoiceLineKind = 'labour' | 'part' | 'callout' | 'other';
+
+export interface InvoiceLine {
+  kind: InvoiceLineKind;
+  description: string;
+  qty: number;
+  unitCents: number;
+}
+
+export type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'void';
+export type PaymentMethod = 'bank_transfer' | 'card' | 'cash' | 'other';
+
+export interface Invoice {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  number: string;
+  issueDate: number;
+  dueDate: number;
+  customerId?: string;
+  /** Snapshot of the customer at issue time, so the invoice never changes later. */
+  customer: Customer;
+  jobId?: string;
+  lines: InvoiceLine[];
+  /** Tax rate in percent, e.g. 20 for 20 % VAT. */
+  taxRate: number;
+  notes: string;
+  status: InvoiceStatus;
+  sentAt?: number;
+  paidAt?: number;
+  paymentMethod?: PaymentMethod;
+  ledger: LedgerEntry[];
+  demo?: boolean;
 }

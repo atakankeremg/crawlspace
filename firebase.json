@@ -14,7 +14,7 @@
     ],
     "rewrites": [
       {
-        "regex": "^/(?:(?:jobs|customers)(?:/[^/]+)?|follow-ups|equipment|privacy|settings|legal)?/?$",
+        "regex": "^/(?:(?:jobs|customers|invoices)(?:/[^/]+)?|follow-ups|equipment|privacy|settings|legal|expenses|suppliers|reports)?/?$",
         "destination": "/index.html"
       }
     ],
@@ -29,7 +29,7 @@
         ]
       },
       {
-        "regex": "^/(?:(?:jobs|customers)(?:/[^/]+)?|follow-ups|equipment|privacy|settings|legal)?/?$",
+        "regex": "^/(?:(?:jobs|customers|invoices)(?:/[^/]+)?|follow-ups|equipment|privacy|settings|legal|expenses|suppliers|reports)?/?$",
         "headers": [
           {
             "key": "Cache-Control",

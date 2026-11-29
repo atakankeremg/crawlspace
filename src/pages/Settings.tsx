@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Cloud, Cpu, Download, LogOut, Shuffle, Trash2, UserX } from 'lucide-react';
+import { Building2, Cloud, Cpu, Download, LogOut, Shuffle, Trash2, UserX } from 'lucide-react';
 import { Avatar, GoogleIcon } from '../components/Account';
 import { ThemeSeg } from '../components/AppShell';
 import { cloudModelName } from '../lib/firebase';
@@ -7,16 +7,24 @@ import { LANGUAGES } from '../lib/report-text';
 import { authErrorText, deleteEverything, signInWithGoogle, signOutUser, useSession } from '../lib/session';
 import { paths } from '../lib/router';
 import { ACCENTS, DICTATION_LANGS, updateSettings, useSettings, type AiMode, type Density } from '../lib/settings';
+import { CURRENCIES, TAX_LABELS } from '../lib/money';
+import { MoneyField, NumberField, TextField } from '../ui/fields';
+import { mask, normalize, rule } from '../lib/validate';
+import { BUSINESS_RULES } from '../lib/form-rules';
+import { customers, expenses, invoices, suppliers } from '../lib/records';
+import { loadDemoCompany, removeDemoCompany } from '../lib/demo';
 import { removeJob, useStore } from '../lib/store';
 import { ConfirmDialog, Link, PageHead } from '../ui/primitives';
 import { toast } from '../ui/toast';
 
 const SECTIONS = [
   ['profile', 'Profile'],
+  ['business', 'Company & billing'],
   ['appearance', 'Appearance'],
   ['ai', 'AI & privacy'],
   ['voice', 'Voice notes'],
   ['account', 'Account'],
+  ['sample', 'Sample company'],
   ['data', 'Your data'],
 ] as const;
 
@@ -59,11 +67,12 @@ export function Settings() {
   const [confirmErase, setConfirmErase] = useState(false);
 
   const exportData = () => {
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), jobs }, null, 2)], { type: 'application/json' });
+    const data = { exportedAt: new Date().toISOString(), jobs, customers: customers.get(), suppliers: suppliers.get(), invoices: invoices.get(), expenses: expenses.get() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `crawlspace-jobs-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `crawlspace-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -90,22 +99,14 @@ export function Settings() {
           ))}
         </nav>
         <div className="stack">
-          <Section id="profile" title="Profile" sub="Shown on printed reports and in greetings. Not sent to AI.">
+          <Section id="profile" title="Profile" sub="Your name is printed on service reports as the technician. Not sent to AI.">
             <div className="form-grid">
-              <label className="field">
-                Your name
-                <input className="input" value={s.profile.name} onChange={(e) => updateSettings({ profile: { ...s.profile, name: e.target.value } })} placeholder={user?.displayName ?? 'Alex Morgan'} autoComplete="name" />
-              </label>
-              <label className="field">
-                Company
-                <input className="input" value={s.profile.company} onChange={(e) => updateSettings({ profile: { ...s.profile, company: e.target.value } })} placeholder="Morgan Heating Ltd" autoComplete="organization" />
-              </label>
-              <label className="field">
-                Trade
-                <input className="input" value={s.profile.trade} onChange={(e) => updateSettings({ profile: { ...s.profile, trade: e.target.value } })} />
-              </label>
+              <TextField label="Your name" value={s.profile.name} maxLength={120} validate={rule.name('your name', false)} normalize={normalize.name} placeholder={user?.displayName ?? 'Alex Morgan'} autoComplete="name" onChange={(name) => updateSettings({ profile: { ...s.profile, name } })} />
+              <TextField label="Trade" value={s.profile.trade} maxLength={80} normalize={normalize.name} placeholder="Heating & plumbing" onChange={(trade) => updateSettings({ profile: { ...s.profile, trade } })} />
             </div>
           </Section>
+
+          <BusinessSection />
 
           <Section id="appearance" title="Appearance">
             <div className="stack-sm">
@@ -208,10 +209,12 @@ export function Settings() {
             </div>
           </Section>
 
+          <SampleSection />
+
           <Section id="data" title="Your data" sub={`${jobs.length} job${jobs.length === 1 ? '' : 's'} in this account. Stored in your account and kept on this device for offline use.`}>
             <div className="row-wrap">
-              <button type="button" className="btn btn-ghost" onClick={exportData} disabled={jobs.length === 0}>
-                <Download aria-hidden="true" /> Export all jobs
+              <button type="button" className="btn btn-ghost" onClick={exportData}>
+                <Download aria-hidden="true" /> Export all data
               </button>
               <button type="button" className="btn btn-danger-quiet" onClick={() => setConfirmWipe(true)} disabled={jobs.length === 0}>
                 <Trash2 aria-hidden="true" /> Delete all jobs
@@ -261,3 +264,100 @@ export function Settings() {
     </>
   );
 }
+
+/** Company details and billing defaults, printed on invoices and service reports. */
+function BusinessSection() {
+  const s = useSettings();
+  const b = s.business;
+  const set = (patch: Partial<typeof b>) => updateSettings({ business: patch });
+  return (
+    <Section id="business" title="Company & billing" sub="Printed on invoices and service reports. Rates are used when an invoice is drafted from a job.">
+      <div className="form-grid">
+        <TextField label="Company name" value={s.profile.company} maxLength={120} validate={BUSINESS_RULES.company} normalize={normalize.name} autoComplete="organization" onChange={(company) => updateSettings({ profile: { ...s.profile, company } })} />
+        <TextField label="Company email" type="email" inputMode="email" value={b.email} maxLength={200} validate={BUSINESS_RULES.email} normalize={normalize.email} placeholder="office@example.com" onChange={(email) => set({ email })} />
+        <TextField label="Company phone" type="tel" inputMode="tel" value={b.phone} maxLength={24} validate={BUSINESS_RULES.phone} mask={mask.phone} normalize={normalize.phone} placeholder="+44 20 7946 0000" onChange={(phone) => set({ phone })} />
+        <TextField label="Tax / VAT number" value={b.taxId} maxLength={24} validate={BUSINESS_RULES.taxId} mask={mask.taxId} normalize={normalize.taxId} onChange={(taxId) => set({ taxId })} />
+      </div>
+      <TextField label="Company address" rows={2} value={b.address} maxLength={300} normalize={normalize.multiline} onChange={(address) => set({ address })} />
+      <div className="form-grid">
+        <label className="field">
+          Currency
+          <select className="select" value={b.currency} onChange={(e) => set({ currency: e.target.value })}>
+            {CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Tax name
+          <select className="select" value={b.taxLabel} onChange={(e) => set({ taxLabel: e.target.value })}>
+            {TAX_LABELS.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <NumberField label="Tax rate" suffix="%" value={b.taxRate} min={0} max={50} required onChange={(v) => set({ taxRate: Math.min(50, Math.max(0, v ?? 0)) })} />
+        <MoneyField label="Labour rate per hour" currency={b.currency} cents={b.labourRateCents} required maxCents={100_000} onChange={(labourRateCents) => set({ labourRateCents: Math.min(100_000, labourRateCents) })} />
+        <MoneyField label="Call-out fee" currency={b.currency} cents={b.calloutCents} allowZero maxCents={100_000} hint="Use 0 for no call-out fee." onChange={(calloutCents) => set({ calloutCents: Math.min(100_000, calloutCents) })} />
+        <NumberField label="Payment terms" suffix="days" integer value={b.paymentTermsDays} min={0} max={120} required onChange={(v) => set({ paymentTermsDays: Math.round(Math.min(120, Math.max(0, v ?? 0))) })} />
+        <TextField label="Invoice number prefix" value={b.invoicePrefix} maxLength={12} mask={mask.prefix} hint={`Next invoices look like ${b.invoicePrefix || ''}0001.`} onChange={(invoicePrefix) => set({ invoicePrefix })} />
+      </div>
+      <TextField
+        label="Payment details on invoices"
+        rows={2}
+        value={b.paymentDetails}
+        maxLength={400}
+        normalize={normalize.multiline}
+        placeholder="e.g. Bank transfer to account 00000000, sort code 00-00-00, reference: invoice number"
+        onChange={(paymentDetails) => set({ paymentDetails })}
+      />
+    </Section>
+  );
+}
+
+/** Loads or removes the fictional sample business used to evaluate the app. */
+function SampleSection() {
+  const { jobs } = useStore();
+  const c = customers.use().items;
+  const i = invoices.use().items;
+  const [confirm, setConfirm] = useState(false);
+  const count = [...jobs, ...c, ...i].filter((r) => r.demo).length;
+  return (
+    <Section
+      id="sample"
+      title="Sample company"
+      sub="A fictional heating and plumbing business with six months of jobs, customers, suppliers, invoices and expenses, so every screen and report can be tried straight away. Every sample record is marked and can be removed in one step."
+    >
+      <div className="row-wrap">
+        {count === 0 ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              const n = loadDemoCompany();
+              toast(`Sample company loaded: ${n} records`);
+            }}
+          >
+            <Building2 aria-hidden="true" /> Load sample company
+          </button>
+        ) : (
+          <button type="button" className="btn btn-danger-quiet" onClick={() => setConfirm(true)}>
+            <Trash2 aria-hidden="true" /> Remove sample data
+          </button>
+        )}
+      </div>
+      <p className="small muted">All names, addresses and numbers in the sample are invented. Sample jobs carry no AI history, so Privacy &amp; AI only counts the AI steps you run yourself.</p>
+      <ConfirmDialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        title="Remove the sample company?"
+        body="Every record marked as sample is deleted: jobs, customers, suppliers, invoices and expenses. Your own records are kept."
+        confirmLabel="Remove sample data"
+        onConfirm={() => toast(`${removeDemoCompany()} sample records removed`)}
+      />
+    </Section>
+  );
+}
+

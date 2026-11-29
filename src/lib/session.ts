@@ -14,6 +14,7 @@ import { deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { getSettings, receiveRemoteSettings, resetProfile, setRemoteWriter } from './settings';
 import { getJobs, startSync, stopSync } from './store';
+import { customers, expenses, invoices, startRecords, stopRecords, suppliers } from './records';
 
 export interface Session {
   status: 'loading' | 'signed_out' | 'signed_in';
@@ -32,6 +33,7 @@ function emit(next: Session) {
 
 function attach(user: User) {
   startSync(user.uid);
+  startRecords(user.uid);
   stopSettings?.();
   const ref = doc(db, 'users', user.uid, 'meta', 'settings');
   let seen = false;
@@ -57,6 +59,7 @@ function detach() {
   stopSettings = null;
   setRemoteWriter(null);
   stopSync();
+  stopRecords();
   // A shared device must not carry one technician's name and company into the next account.
   resetProfile();
 }
@@ -129,6 +132,9 @@ export async function deleteEverything(): Promise<'account_deleted' | 'data_dele
   const user = auth.currentUser;
   if (!user) return 'data_deleted';
   await Promise.all(getJobs().map((j) => deleteDoc(doc(db, 'users', user.uid, 'jobs', j.id)).catch(() => undefined)));
+  for (const [name, store] of [['customers', customers], ['suppliers', suppliers], ['expenses', expenses], ['invoices', invoices]] as const) {
+    await Promise.all(store.get().map((r) => deleteDoc(doc(db, 'users', user.uid, name, r.id)).catch(() => undefined)));
+  }
   await deleteDoc(doc(db, 'users', user.uid, 'meta', 'settings')).catch(() => undefined);
   for (const k of Object.keys(localStorage)) if (k.startsWith('crawlspace.')) localStorage.removeItem(k);
   let result: 'account_deleted' | 'data_deleted' = 'data_deleted';

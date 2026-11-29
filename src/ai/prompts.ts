@@ -51,3 +51,35 @@ ${JSON.stringify(report, null, 1)}
 Safety issues:
 ${safety}`;
 }
+
+export const RECEIPT_PROMPT = `This photo shows a receipt, bill or supplier invoice from a trade business purchase.
+Transcribe it. Do not guess: use "" or 0 for anything not clearly printed.
+- supplier: the business that issued it. date: as YYYY-MM-DD. reference: receipt or invoice number.
+- lines: each item with description, qty and unit_price (before tax, in the receipt's currency, as a number).
+- tax: the total tax amount shown (0 if none). total: the grand total shown.
+- category: the best fit for the whole receipt.`;
+
+/** Builds the invoice-lines prompt from report facts only (no customer identity). */
+export function invoiceLinesPrompt(facts: { equipment: string; problem: string; actions: string[]; parts: { name: string; qty: number }[]; labourHours?: number }): string {
+  return `You prepare invoice lines for a field-service visit from the work report below.
+Rules:
+- One "part" line per part fitted, with a clear customer-facing description and the quantity from the report. Never add parts that are not in the report.
+- One "labour" line describing the work in a few plain words; its qty is the labour hours.
+- labour_hours: use the hours given if present, otherwise estimate realistic time on site for the actions listed (0.5 to 8).
+- Do not include prices.
+
+Work report (JSON):
+${JSON.stringify(facts, null, 1)}`;
+}
+
+/** Builds the business-summary prompt from aggregate figures only. */
+export function businessSummaryPrompt(facts: object): string {
+  return `You are the bookkeeper for a small field-service business. Write a short summary of the period from these figures.
+- headline: one sentence on how the period went, with the net profit and margin.
+- points: three short observations, each using a figure from the data (revenue change, biggest cost, money owed).
+- watch: one practical action for next month.
+Use only the figures given and copy amounts exactly as written (with the currency symbol); do not invent or recalculate numbers. Plain English, no jargon.
+
+Figures (JSON):
+${JSON.stringify(facts, null, 1)}`;
+}

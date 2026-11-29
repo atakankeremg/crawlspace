@@ -58,3 +58,44 @@ export const CUSTOMER_UPDATE_SCHEMA = {
   },
   required: ['subject', 'message', 'missing_info'],
 } as const;
+
+const num = { type: 'number' } as const;
+
+export const RECEIPT_SCHEMA = {
+  type: 'object',
+  properties: {
+    supplier: str,
+    date: str,
+    reference: str,
+    lines: {
+      type: 'array',
+      items: { type: 'object', properties: { description: str, qty: num, unit_price: num }, required: ['description', 'qty', 'unit_price'] },
+    },
+    tax: num,
+    total: num,
+    category: { type: 'string', enum: ['parts', 'materials', 'fuel', 'vehicle', 'tools', 'subcontract', 'office', 'other'] },
+  },
+  required: ['supplier', 'date', 'reference', 'lines', 'tax', 'total', 'category'],
+} as const;
+
+export const INVOICE_LINES_SCHEMA = {
+  type: 'object',
+  properties: {
+    lines: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { kind: { type: 'string', enum: ['part', 'labour', 'other'] }, description: str, qty: num },
+        required: ['kind', 'description', 'qty'],
+      },
+    },
+    labour_hours: num,
+  },
+  required: ['lines', 'labour_hours'],
+} as const;
+
+export const SUMMARY_SCHEMA = {
+  type: 'object',
+  properties: { headline: str, points: strList, watch: str },
+  required: ['headline', 'points', 'watch'],
+} as const;

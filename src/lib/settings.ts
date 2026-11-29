@@ -20,7 +20,45 @@ export interface Settings {
   defaultLanguage: string;
   /** Run the report as soon as a quick note is saved. */
   autoReport: boolean;
+  /** Company details and billing defaults, printed on invoices and service reports. */
+  business: Business;
 }
+
+export interface Business {
+  address: string;
+  email: string;
+  phone: string;
+  taxId: string;
+  /** ISO 4217 code, e.g. GBP. */
+  currency: string;
+  /** What tax is called on documents: VAT, Sales tax, GST, KDV… */
+  taxLabel: string;
+  /** Default tax rate in percent. */
+  taxRate: number;
+  /** Hourly labour rate, minor units. */
+  labourRateCents: number;
+  /** Call-out / visit fee, minor units (0 for none). */
+  calloutCents: number;
+  paymentTermsDays: number;
+  invoicePrefix: string;
+  /** Bank or payment instructions printed on invoices. */
+  paymentDetails: string;
+}
+
+export const DEFAULT_BUSINESS: Business = {
+  address: '',
+  email: '',
+  phone: '',
+  taxId: '',
+  currency: 'GBP',
+  taxLabel: 'VAT',
+  taxRate: 20,
+  labourRateCents: 6500,
+  calloutCents: 4500,
+  paymentTermsDays: 14,
+  invoicePrefix: 'INV-',
+  paymentDetails: '',
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   profile: { name: '', company: '', trade: 'Heating & plumbing' },
@@ -32,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dictationLang: 'en-US',
   defaultLanguage: 'English',
   autoReport: true,
+  business: DEFAULT_BUSINESS,
 };
 
 export const ACCENTS: { id: Accent; label: string; swatch: string }[] = [
@@ -79,6 +118,7 @@ export function mergeSettings(raw: unknown): Settings {
     dictationLang: str(r.dictationLang, d.dictationLang, 20),
     defaultLanguage: str(r.defaultLanguage, d.defaultLanguage, 40),
     autoReport: bool(r.autoReport, d.autoReport),
+    business: mergeBusiness(r.business),
   };
 }
 
@@ -106,8 +146,8 @@ export function getSettings(): Settings {
   return current;
 }
 
-export function updateSettings(patch: Partial<Settings>) {
-  apply({ ...current, ...patch, profile: { ...current.profile, ...(patch.profile ?? {}) } });
+export function updateSettings(patch: Partial<Omit<Settings, 'business'>> & { business?: Partial<Business> }) {
+  apply({ ...current, ...patch, profile: { ...current.profile, ...(patch.profile ?? {}) }, business: { ...current.business, ...(patch.business ?? {}) } });
 }
 
 /** Called by the sync layer when the signed-in user's settings arrive from Firestore. */
@@ -156,3 +196,24 @@ export function applyAppearance(s: Settings) {
 
 applyAppearance(current);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyAppearance(current));
+
+const num = (v: unknown, fallback: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
+
+function mergeBusiness(raw: unknown): Business {
+  const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const d = DEFAULT_BUSINESS;
+  return {
+    address: str(b.address, d.address, 300),
+    email: str(b.email, d.email, 200),
+    phone: str(b.phone, d.phone, 40),
+    taxId: str(b.taxId, d.taxId, 60),
+    currency: typeof b.currency === 'string' && /^[A-Z]{3}$/.test(b.currency) ? b.currency : d.currency,
+    taxLabel: str(b.taxLabel, d.taxLabel, 20),
+    taxRate: num(b.taxRate, d.taxRate, 0, 50),
+    labourRateCents: Math.round(num(b.labourRateCents, d.labourRateCents, 0, 10_000_000)),
+    calloutCents: Math.round(num(b.calloutCents, d.calloutCents, 0, 10_000_000)),
+    paymentTermsDays: Math.round(num(b.paymentTermsDays, d.paymentTermsDays, 0, 120)),
+    invoicePrefix: str(b.invoicePrefix, d.invoicePrefix, 12),
+    paymentDetails: str(b.paymentDetails, d.paymentDetails, 400),
+  };
+}

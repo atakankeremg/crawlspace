@@ -1,5 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/manrope';
+import '@fontsource-variable/plus-jakarta-sans';
 import './styles.css';
 import './lib/settings';
 import App from './App.tsx';

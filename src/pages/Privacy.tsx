@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { Cloud, Cpu, ShieldCheck } from 'lucide-react';
 import { LedgerItem } from '../components/Ledger';
-import { formatDateTime, formatSeconds, jobTitle, latencyByStep, ledgerStats } from '../lib/insights';
+import { formatDateTime, formatSeconds, jobSources, latencyByStep, ledgerStats, type LedgerSource } from '../lib/insights';
+import { expenses, invoices } from '../lib/records';
+import { useSessionLog } from '../lib/ai-log';
 import { Donut, HBars } from '../components/Charts';
 import { paths } from '../lib/router';
 import { useSettings } from '../lib/settings';
 import { useStore } from '../lib/store';
-import type { LedgerEntry, StepWhere } from '../lib/types';
+import type { Job, LedgerEntry, StepWhere } from '../lib/types';
 import { Empty, Link, PageHead, Stat, WhereBadge } from '../ui/primitives';
 
 const ROUTING: { step: string; where: StepWhere; engine: string; why: string }[] = [
@@ -25,15 +27,28 @@ const STEP_LABEL: Record<LedgerEntry['step'], string> = {
   dictation: 'Voice note',
   safety: 'Safety guard',
   redact: 'Redaction',
+  receipt: 'Receipt',
+  invoice_lines: 'Invoice lines',
+  business_summary: 'Business summary',
 };
 
 export function Privacy() {
   useEffect(() => localStorage.setItem('crawlspace.seen.privacy', '1'), []);
   const { jobs } = useStore();
   const settings = useSettings();
-  const s = ledgerStats(jobs);
+  const expenseList = expenses.use().items;
+  const invoiceList = invoices.use().items;
+  const session = useSessionLog();
+  // Every record that can carry AI steps: jobs, receipts read into expenses, drafted invoices, and this session's summaries.
+  const sources: LedgerSource[] = [
+    ...jobSources(jobs),
+    ...expenseList.filter((e) => e.ledger.length).map((e) => ({ kind: 'expense' as const, id: e.id, title: `Receipt: ${e.supplierName || 'expense'}`, ledger: e.ledger })),
+    ...invoiceList.filter((i) => i.ledger.length).map((i) => ({ kind: 'invoice' as const, id: i.id, title: `Invoice ${i.number}`, ledger: i.ledger })),
+    ...(session.length ? [{ kind: 'session' as const, id: 'session', title: 'Reports (this session)', ledger: session }] : []),
+  ];
+  const s = ledgerStats(sources);
   const pct = Math.round(s.onDeviceShare * 100);
-  const latency = latencyByStep(jobs);
+  const latency = latencyByStep(sources.map((x) => ({ ledger: x.ledger }) as Job));
 
   return (
     <>
@@ -98,10 +113,10 @@ export function Privacy() {
               </Empty>
             ) : (
               <ul className="rows">
-                {s.cloudCalls.map(({ job, entry }) => (
+                {s.cloudCalls.map(({ source, entry }) => (
                   <li key={entry.id} style={{ padding: '4px var(--pad) 8px' }}>
                     <div className="small muted" style={{ paddingTop: 10 }}>
-                      <Link to={paths.job(job.id)}>{jobTitle(job)}</Link> · {formatDateTime(entry.at)}
+                      {source.kind === 'session' ? source.title : <Link to={source.kind === 'job' ? paths.job(source.id) : source.kind === 'invoice' ? paths.invoice(source.id) : paths.expenses}>{source.title}</Link>} · {formatDateTime(entry.at)}
                     </div>
                     <ol className="ledger-list">
                       <LedgerItem e={entry} />

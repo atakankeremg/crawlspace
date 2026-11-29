@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  ChartColumn,
   ClipboardList,
   CloudOff,
   House,
@@ -8,13 +9,16 @@ import {
   Menu,
   Mic,
   Monitor,
+  ReceiptText,
   Moon,
   Search,
   Settings as SettingsIcon,
   ShieldCheck,
   Sun,
+  Truck,
   UserRound,
   Users,
+  Wallet,
   Wifi,
   WifiOff,
   Wrench,
@@ -23,6 +27,8 @@ import {
 } from 'lucide-react';
 import { useOnline } from '../lib/hooks';
 import { isEmptyDraft, openFollowUps, openHazardCount } from '../lib/insights';
+import { invoiceState } from '../lib/money';
+import { invoices } from '../lib/records';
 import { errorText } from '../lib/errors';
 import { buildCustomerUpdate } from '../lib/pipeline';
 import { navigate, paths, useLocationKey, useRoute, type Route } from '../lib/router';
@@ -101,6 +107,10 @@ function useNavItems(): NavItem[][] {
   const hazards = jobs.reduce((n, j) => n + openHazardCount(j), 0);
   const follow = jobs.reduce((n, j) => n + openFollowUps(j).length, 0);
   const open = jobs.filter((j) => !j.signedOff).length;
+  const inv = invoices.use().items;
+  const [now] = useState(() => Date.now());
+  const unpaid = inv.filter((i) => i.status === 'sent').length;
+  const overdue = inv.filter((i) => invoiceState(i, now) === 'overdue').length;
   return [
     [
       { to: paths.today, label: 'Today', icon: House, match: ['today'], count: hazards || undefined, alert: hazards > 0, hint: `${hazards} open hazard${hazards === 1 ? '' : 's'}` },
@@ -108,7 +118,13 @@ function useNavItems(): NavItem[][] {
       { to: paths.followups, label: 'Follow-ups', icon: ListChecks, match: ['followups'], count: follow || undefined, hint: `${follow} open follow-up${follow === 1 ? '' : 's'}` },
     ],
     [
+      { to: paths.invoices(), label: 'Invoices', icon: ReceiptText, match: ['invoices', 'invoice'], count: unpaid || undefined, alert: overdue > 0, hint: `${unpaid} unpaid${overdue ? `, ${overdue} overdue` : ''}` },
+      { to: paths.expenses, label: 'Expenses', icon: Wallet, match: ['expenses'] },
+      { to: paths.reports, label: 'Reports', icon: ChartColumn, match: ['reports'] },
+    ],
+    [
       { to: paths.customers, label: 'Customers', icon: Users, match: ['customers', 'customer'] },
+      { to: paths.suppliers, label: 'Suppliers', icon: Truck, match: ['suppliers'] },
       { to: paths.equipment, label: 'Equipment', icon: Wrench, match: ['equipment'] },
     ],
     [
@@ -118,7 +134,7 @@ function useNavItems(): NavItem[][] {
   ];
 }
 
-const SECTION_LABELS = ['Work', 'Records', 'Account'];
+const SECTION_LABELS = ['Work', 'Money', 'Records', 'Account'];
 
 function Nav({ onNavigate, onQuickNote }: { onNavigate?: () => void; onQuickNote: () => void }) {
   const route = useRoute();
@@ -327,6 +343,11 @@ const TITLES: Record<Route['name'], string> = {
   privacy: 'Privacy & AI',
   settings: 'Settings',
   legal: 'Privacy & terms',
+  invoices: 'Invoices',
+  invoice: 'Invoice',
+  expenses: 'Expenses',
+  suppliers: 'Suppliers',
+  reports: 'Reports',
   not_found: 'Not found',
 };
 

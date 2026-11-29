@@ -16,6 +16,11 @@ export type Route =
   | { name: 'privacy' }
   | { name: 'settings' }
   | { name: 'legal' }
+  | { name: 'invoices'; status: string }
+  | { name: 'invoice'; id: string }
+  | { name: 'expenses' }
+  | { name: 'suppliers' }
+  | { name: 'reports' }
   | { name: 'not_found' };
 
 export function parseRoute(pathname: string, search: string): Route {
@@ -37,6 +42,11 @@ export function parseRoute(pathname: string, search: string): Route {
   if (head === 'privacy' && parts.length === 1) return { name: 'privacy' };
   if (head === 'settings' && parts.length === 1) return { name: 'settings' };
   if (head === 'legal' && parts.length === 1) return { name: 'legal' };
+  if (head === 'invoices' && !id) return { name: 'invoices', status: params.get('status') ?? 'all' };
+  if (head === 'invoices' && id && parts.length === 2) return { name: 'invoice', id };
+  if (head === 'expenses' && parts.length === 1) return { name: 'expenses' };
+  if (head === 'suppliers' && parts.length === 1) return { name: 'suppliers' };
+  if (head === 'reports' && parts.length === 1) return { name: 'reports' };
   return { name: 'not_found' };
 }
 
@@ -104,4 +114,9 @@ export const paths = {
   privacy: '/privacy',
   settings: '/settings',
   legal: '/legal',
+  invoices: (status?: string) => (status && status !== 'all' ? `/invoices?status=${status}` : '/invoices'),
+  invoice: (id: string) => `/invoices/${encodeURIComponent(id)}`,
+  expenses: '/expenses',
+  suppliers: '/suppliers',
+  reports: '/reports',
 };

@@ -48,7 +48,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,jpg,webmanifest}'],
+        // Latin font files are precached so the app looks the same offline; other scripts load on demand.
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,webmanifest}', 'assets/*-latin-wght-normal-*.woff2', 'assets/*-latin-ext-wght-normal-*.woff2'],
         navigateFallback: '/index.html',
         // Firebase reserved paths (auth handler, init.json) must reach the network.
         navigateFallbackDenylist: [/^\/__\//],

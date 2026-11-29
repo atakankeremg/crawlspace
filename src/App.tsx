@@ -5,10 +5,15 @@ import { loadRemoteConfig } from './lib/firebase';
 import { paths, useRoute } from './lib/router';
 import { useSession } from './lib/session';
 import { useStore } from './lib/store';
+import { customers, expenses, invoices, suppliers } from './lib/records';
 import { JobPage } from './pages/JobPage';
 import { Jobs } from './pages/Jobs';
 import { Privacy } from './pages/Privacy';
-import { CustomerPage, Customers, Equipment, FollowUps } from './pages/Records';
+import { Equipment, FollowUps } from './pages/Records';
+import { CustomerPage, Customers } from './pages/Customers';
+import { InvoicePage, Invoices } from './pages/Invoices';
+import { Expenses, Suppliers } from './pages/Expenses';
+import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
 import { Legal } from './pages/Legal';
 import { Today } from './pages/Today';
@@ -18,12 +23,13 @@ import { Empty, Link } from './ui/primitives';
 function Page() {
   const route = useRoute();
   const { ready } = useStore();
+  const recordsReady = [customers.use(), suppliers.use(), invoices.use(), expenses.use()].every((r) => r.ready);
   // Never show "all clear" or empty states before the first snapshot (from cache or server) arrives.
-  if (!ready && route.name !== 'settings') {
+  if ((!ready || !recordsReady) && route.name !== 'settings') {
     return (
       <div className="empty" style={{ minHeight: '50dvh', justifyContent: 'center' }}>
         <LoaderCircle className="spin" aria-hidden="true" />
-        <p>Loading your jobs…</p>
+        <p>Loading your records…</p>
       </div>
     );
   }
@@ -42,6 +48,16 @@ function Page() {
       return <CustomerPage ckey={route.key} />;
     case 'equipment':
       return <Equipment />;
+    case 'invoices':
+      return <Invoices status={route.status} />;
+    case 'invoice':
+      return <InvoicePage id={route.id} />;
+    case 'expenses':
+      return <Expenses />;
+    case 'suppliers':
+      return <Suppliers />;
+    case 'reports':
+      return <Reports />;
     case 'privacy':
       return <Privacy />;
     case 'legal':

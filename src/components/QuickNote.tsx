@@ -3,6 +3,8 @@ import { Sparkles } from 'lucide-react';
 import { navigate, paths } from '../lib/router';
 import { useSettings } from '../lib/settings';
 import { newJob, requestAutoReport, saveJob } from '../lib/store';
+import { customers } from '../lib/records';
+import { normalize } from '../lib/validate';
 import type { LedgerEntry } from '../lib/types';
 import { Dialog, DialogHead } from '../ui/primitives';
 import { toast } from '../ui/toast';
@@ -17,6 +19,7 @@ const EMPTY = { note: '', name: '', address: '', ledger: [] as LedgerEntry[] };
  */
 export function QuickNote({ open, onClose }: { open: boolean; onClose: () => void }) {
   const settings = useSettings();
+  const customerList = customers.use().items;
   const [form, setForm] = useState(EMPTY);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [capturing, setCapturing] = useState(false);
@@ -30,11 +33,13 @@ export function QuickNote({ open, onClose }: { open: boolean; onClose: () => voi
   };
   const askClose = () => (dirty ? setConfirmDiscard(true) : close());
 
+  const saved = customerList.find((c) => c.name === form.name.trim());
   const save = (writeReport: boolean) => {
     const job = {
       ...newJob(settings.defaultLanguage),
       rawNote: form.note.trim(),
-      customer: { name: form.name.trim(), address: form.address.trim(), email: '', phone: '' },
+      // A saved customer picked by name brings the full contact details and links the job to the record.
+      ...(saved ? { customerId: saved.id, customer: { name: saved.name, address: saved.address, email: saved.email, phone: saved.phone } } : { customer: { name: normalize.name(form.name), address: form.address.trim(), email: '', phone: '' } }),
       ledger: form.ledger,
     };
     saveJob(job);
@@ -57,7 +62,24 @@ export function QuickNote({ open, onClose }: { open: boolean; onClose: () => voi
       <div className="form-grid">
         <label className="field">
           Customer name <span className="hint">Optional. Never sent to AI.</span>
-          <input className="input" maxLength={200} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="off" />
+          <input
+            className="input"
+            list="quick-customer-names"
+            maxLength={200}
+            value={form.name}
+            onChange={(e) => {
+              const rec = customerList.find((c) => c.name === e.target.value);
+              setForm({ ...form, name: e.target.value, address: rec ? rec.address : form.address });
+            }}
+            autoComplete="off"
+          />
+          <datalist id="quick-customer-names">
+            {customerList.map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.address}
+              </option>
+            ))}
+          </datalist>
         </label>
         <label className="field">
           Address <span className="hint">Optional</span>

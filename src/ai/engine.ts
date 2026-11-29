@@ -9,9 +9,9 @@ import {
 import { ai, cloudModelName } from '../lib/firebase';
 import { getSettings, type AiMode } from '../lib/settings';
 import { asRecord, asString, asStrings, splitNotDone } from './values';
-import type { CustomerUpdate, HazardFlag, LedgerEntry, Nameplate, StepWhere, WorkReport } from '../lib/types';
-import { CUSTOMER_UPDATE_SCHEMA, NAMEPLATE_SCHEMA, REPORT_SCHEMA } from './schemas';
-import { customerUpdatePrompt, NAMEPLATE_PROMPT, structurePrompt } from './prompts';
+import type { CustomerUpdate, ExpenseCategory, HazardFlag, LedgerEntry, Nameplate, StepWhere, WorkReport } from '../lib/types';
+import { CUSTOMER_UPDATE_SCHEMA, INVOICE_LINES_SCHEMA, NAMEPLATE_SCHEMA, RECEIPT_SCHEMA, REPORT_SCHEMA, SUMMARY_SCHEMA } from './schemas';
+import { businessSummaryPrompt, customerUpdatePrompt, invoiceLinesPrompt, NAMEPLATE_PROMPT, RECEIPT_PROMPT, structurePrompt } from './prompts';
 
 const TEXT_EN: LanguageModelExpected = { type: 'text', languages: ['en'] };
 const IMAGE: LanguageModelExpected = { type: 'image' };
@@ -298,4 +298,108 @@ export async function transcribeAudio(wavBase64: string, seconds: number, langua
     detail: `Audio ${kb} KB, ${Math.round(seconds)} s`,
   };
   return { text, entry: e };
+}
+
+// ---------- Business AI: receipts, invoice lines, period summary ----------
+
+/** Generic on-device-first model for a schema; image input when `withImage`. */
+function localFirstModel(kind: string, schema: object, temperature: number, withImage = false): GenerativeModel {
+  const mode = LOCAL_FIRST_MODE[getSettings().aiMode];
+  return cached(kind, mode, () =>
+    getGenerativeModel(ai, {
+      mode,
+      onDeviceParams: { createOptions: { ...(withImage ? NAMEPLATE_CREATE : STRUCTURE_CREATE) }, promptOptions: { responseConstraint: schema } },
+      inCloudParams: { model: cloudModelName(), generationConfig: cloudJson(schema, temperature) },
+    }),
+  );
+}
+
+const CATEGORIES = new Set<ExpenseCategory>(['parts', 'materials', 'fuel', 'vehicle', 'tools', 'subcontract', 'office', 'other']);
+const amount = (v: unknown) => {
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.-]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+};
+
+export interface ReceiptReading {
+  supplier: string;
+  /** Epoch ms, or 0 when the date was not legible. */
+  date: number;
+  reference: string;
+  lines: { description: string; qty: number; unitCents: number }[];
+  taxCents: number;
+  totalCents: number;
+  category: ExpenseCategory;
+}
+
+function normalizeReceipt(raw: unknown): ReceiptReading {
+  const r = asRecord(raw);
+  const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(asString(r.date));
+  const date = d ? new Date(Number(d[1]), Number(d[2]) - 1, Number(d[3]), 12).getTime() : 0;
+  const lines = (Array.isArray(r.lines) ? r.lines : [])
+    .map((x) => {
+      const o = asRecord(x);
+      const qty = amount(o.qty) || 1;
+      return { description: asString(o.description), qty, unitCents: Math.round(amount(o.unit_price) * 100) };
+    })
+    .filter((l) => l.description || l.unitCents);
+  const category = asString(r.category) as ExpenseCategory;
+  return {
+    supplier: asString(r.supplier),
+    date,
+    reference: asString(r.reference),
+    lines,
+    taxCents: Math.round(amount(r.tax) * 100),
+    totalCents: Math.round(amount(r.total) * 100),
+    category: CATEGORIES.has(category) ? category : 'other',
+  };
+}
+
+/** Reads a receipt photo, on the device when Gemini Nano can read images. */
+export async function readReceipt(jpegBase64: string) {
+  assertLocalAllowed();
+  const res = await runJson(localFirstModel('receipt', RECEIPT_SCHEMA, 0, true), [RECEIPT_PROMPT, { type: 'inlineData', inlineData: { data: jpegBase64, mimeType: 'image/jpeg' } }]);
+  const kb = Math.round((jpegBase64.length * 3) / 4 / 1024);
+  return {
+    reading: normalizeReceipt(res.data),
+    entry: entry('receipt', 'Read receipt from photo', res, `${RECEIPT_PROMPT}\n[photo, ${kb} KB JPEG]`, { detail: `Photo ${kb} KB` }),
+  };
+}
+
+export interface DraftLine {
+  kind: 'part' | 'labour' | 'other';
+  description: string;
+  qty: number;
+}
+
+/** Proposes invoice lines from report facts (already free of customer identity). */
+export async function draftInvoiceLines(facts: Parameters<typeof invoiceLinesPrompt>[0], redactions: number) {
+  assertLocalAllowed();
+  const prompt = invoiceLinesPrompt(facts);
+  const res = await runJson(localFirstModel('invoice_lines', INVOICE_LINES_SCHEMA, 0.1), prompt);
+  const r = asRecord(res.data);
+  const lines: DraftLine[] = (Array.isArray(r.lines) ? r.lines : [])
+    .map((x) => {
+      const o = asRecord(x);
+      const kind = asString(o.kind);
+      return { kind: kind === 'part' || kind === 'labour' ? kind : 'other', description: asString(o.description), qty: Math.max(0, amount(o.qty)) } as DraftLine;
+    })
+    .filter((l) => l.description);
+  const hours = Math.min(12, Math.max(0, amount(r.labour_hours)));
+  return { lines, labourHours: hours, entry: entry('invoice_lines', 'Drafted invoice lines from the report', res, prompt, { redactions }) };
+}
+
+export interface BusinessSummary {
+  headline: string;
+  points: string[];
+  watch: string;
+}
+
+/** Summarises a period from aggregate figures only (no names), on the device first. */
+export async function summariseBusiness(facts: object) {
+  assertLocalAllowed();
+  const prompt = businessSummaryPrompt(facts);
+  const res = await runJson(localFirstModel('business_summary', SUMMARY_SCHEMA, 0.3), prompt);
+  const r = asRecord(res.data);
+  const summary: BusinessSummary = { headline: asString(r.headline), points: asStrings(r.points).slice(0, 3), watch: asString(r.watch) };
+  return { summary, entry: entry('business_summary', 'Wrote the period summary from totals', res, prompt) };
 }

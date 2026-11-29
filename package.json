@@ -28,6 +28,8 @@
     "qa:a11y": "node scripts/a11y-audit.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "5.3.0",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.0",
     "firebase": "^13.4.0",
     "lucide-react": "1.83.0",
     "react": "^19.3.1",
