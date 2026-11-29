@@ -25,6 +25,8 @@ export interface Records<T extends RecordBase> {
   stop(): void;
   save(item: T): void;
   remove(id: string): void;
+  /** Puts back a record removed in this session (undo). */
+  restore(item: T): void;
   get(): T[];
   use(): RecordsState<T>;
 }
@@ -86,6 +88,10 @@ function createRecords<T extends RecordBase>(name: string, sort: (a: T, b: T) =>
       deleted.add(id);
       emit({ ...state, items: state.items.filter((x) => x.id !== id) });
       deleteDoc(ref(id)).catch((e: unknown) => console.error(`[crawlspace] ${name} delete failed`, e));
+    },
+    restore(item) {
+      deleted.delete(item.id);
+      this.save({ ...item, updatedAt: Date.now() });
     },
     get: () => state.items,
     use() {

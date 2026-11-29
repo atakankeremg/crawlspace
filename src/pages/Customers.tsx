@@ -13,7 +13,9 @@ import { useStore } from '../lib/store';
 import type { CustomerRecord, Invoice, Job } from '../lib/types';
 import { useMoney } from '../lib/use-money';
 import { nowMs } from '../lib/dates';
-import { ConfirmDialog, Dialog, DialogHead, Empty, Link, PageHead } from '../ui/primitives';
+import { ConfirmDialog, Dialog, DialogHead, Empty, Link, OpenCell, PageHead } from '../ui/primitives';
+import { rowOpen } from '../lib/row';
+import { customerUsage } from '../lib/integrity';
 import { toast } from '../ui/toast';
 import { TextField } from '../ui/fields';
 import { useSubmit } from '../lib/use-submit';
@@ -171,13 +173,16 @@ export function Customers() {
                     Owed
                   </th>
                   <th scope="col">Last activity</th>
+                  <th scope="col">
+                    <span className="sr-only">Open</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
                   const b = balances(r.invoices, now);
                   return (
-                    <tr key={r.key}>
+                    <tr key={r.key} {...rowOpen(() => navigate(paths.customer(r.key)))}>
                       <td>
                         <div className="row">
                           <Avatar name={r.name || r.email} />
@@ -206,6 +211,7 @@ export function Customers() {
                       <td className="muted nowrap" data-label="Last activity">
                         {r.lastVisit ? relativeTime(r.lastVisit, now) : '–'}
                       </td>
+                      <OpenCell to={paths.customer(r.key)} label={r.name || 'customer'} />
                     </tr>
                   );
                 })}
@@ -236,6 +242,8 @@ export function CustomerPage({ ckey }: { ckey: string }) {
       <p className="muted">Loading…</p>
     );
   const b = balances(row.invoices, now);
+  // Customers referenced by jobs or invoices are part of the books and are never deleted.
+  const blocker = row.record ? customerUsage(row.record, row.jobs.map(() => ({ customerId: row.record?.id })), row.invoices.map(() => ({ customerId: row.record?.id }))).blocker : '';
   const equipment = equipmentFrom(row.jobs);
   const asCustomer = { name: row.name, address: row.address, email: row.email, phone: row.phone };
 
@@ -367,11 +375,14 @@ export function CustomerPage({ ckey }: { ckey: string }) {
             </ul>
             {row.record?.taxId && <p className="small muted">Tax number: {row.record.taxId}</p>}
             {row.record?.notes && <p className="small">{row.record.notes}</p>}
-            {row.record && (
-              <button type="button" className="btn btn-danger-quiet btn-sm" onClick={() => setConfirm(true)}>
-                <Trash2 aria-hidden="true" /> Delete customer
-              </button>
-            )}
+            {row.record &&
+              (blocker ? (
+                <p className="tiny faint">{blocker}</p>
+              ) : (
+                <button type="button" className="btn btn-danger-quiet btn-sm" onClick={() => setConfirm(true)}>
+                  <Trash2 aria-hidden="true" /> Delete customer
+                </button>
+              ))}
           </section>
           {equipment.length > 0 && (
             <section className="card">
@@ -392,12 +403,14 @@ export function CustomerPage({ ckey }: { ckey: string }) {
         open={confirm}
         onClose={() => setConfirm(false)}
         title="Delete this customer?"
-        body="The customer record is deleted. Jobs and invoices keep their own copy of the customer's details."
+        body="The customer has no jobs or invoices. You can undo this for a few seconds afterwards."
         confirmLabel="Delete customer"
         onConfirm={() => {
-          if (row.record) customers.remove(row.record.id);
+          const rec = row.record;
+          if (!rec) return;
+          customers.remove(rec.id);
           navigate(paths.customers, { replace: true });
-          toast('Customer deleted');
+          toast(`${rec.name} deleted`, { action: { label: 'Undo', run: () => customers.restore(rec) } });
         }}
       />
     </>

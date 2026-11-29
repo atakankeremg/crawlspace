@@ -2590,6 +2590,44 @@ a.stat:hover {
   margin: 2px 0 0;
 }
 
+.row-click {
+  cursor: pointer;
+}
+.table tbody tr.row-click:hover {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.open-cell {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+.open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.open-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.row-click:hover .open-btn,
+.open-btn:hover,
+.open-btn:focus-visible {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
 /* ---------- Printable documents (invoice, receipt, service report) ---------- */
 .doc-preview {
   padding: 0;

@@ -8,12 +8,13 @@ import { jobProfitability, monthlySeries, periodOf, profitAndLoss, receivablesAg
 import { jobTitle } from '../lib/insights';
 import { DIRECT_COST, invoiceTotals } from '../lib/money';
 import { expenses, invoices } from '../lib/records';
-import { paths } from '../lib/router';
+import { navigate, paths } from '../lib/router';
 import { useSettings } from '../lib/settings';
 import { useStore } from '../lib/store';
 import type { LedgerEntry } from '../lib/types';
 import { useMoney } from '../lib/use-money';
-import { Empty, Link, PageHead, Stat, WhereBadge } from '../ui/primitives';
+import { Empty, Link, OpenCell, PageHead, Stat, WhereBadge } from '../ui/primitives';
+import { rowOpen } from '../lib/row';
 import { toast } from '../ui/toast';
 import { loadDemoCompany } from '../lib/demo';
 
@@ -312,11 +313,14 @@ export function Reports() {
                     <th scope="col" className="num">
                       Margin
                     </th>
+                    <th scope="col">
+                      <span className="sr-only">Open</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {profits.map((r) => (
-                    <tr key={r.job.id}>
+                    <tr key={r.job.id} {...rowOpen(() => navigate(paths.job(r.job.id)))}>
                       <td>
                         <Link to={paths.job(r.job.id)}>{jobTitle(r.job)}</Link>
                       </td>
@@ -332,6 +336,7 @@ export function Reports() {
                       <td className="num" data-label="Margin">
                         {r.revenueCents ? pct(r.marginShare) : '–'}
                       </td>
+                      <OpenCell to={paths.job(r.job.id)} label={jobTitle(r.job)} />
                     </tr>
                   ))}
                 </tbody>

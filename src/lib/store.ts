@@ -108,6 +108,12 @@ export function setFollowUpDone(job: Job, text: string, done: boolean): void {
   saveJob({ ...job, followUpsDone: [...current], updatedAt: Date.now() });
 }
 
+/** Puts back a job deleted in this session (undo). */
+export function restoreJob(job: Job): void {
+  deleted.delete(job.id);
+  saveJob({ ...job, updatedAt: Date.now() });
+}
+
 export function getJobs(): Job[] {
   return state.jobs;
 }

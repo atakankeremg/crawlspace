@@ -25,7 +25,10 @@ export function dismissToast(id: number) {
 export function toast(text: string, opts: { kind?: ToastKind; action?: Toast['action'] } = {}) {
   const id = nextId++;
   const kind = opts.kind ?? 'ok';
-  emitToasts([...toasts, { id, text, kind, action: opts.action }].slice(-3));
+  // Only the latest action can be undone: an older "Undo" would restore a snapshot taken before
+  // later changes (e.g. undoing "sent" after a payment was recorded), so it is withdrawn.
+  const kept = opts.action ? toasts.filter((t) => !t.action) : toasts;
+  emitToasts([...kept, { id, text, kind, action: opts.action }].slice(-3));
   window.setTimeout(() => dismissToast(id), kind === 'error' || opts.action ? 6000 : 2600);
 }
 

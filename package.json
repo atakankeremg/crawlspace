@@ -25,7 +25,8 @@
     "preview": "vite preview",
     "test": "node --test \"tests/*.test.ts\"",
     "deploy": "npm run build && npx firebase-tools deploy",
-    "qa:a11y": "node scripts/a11y-audit.mjs"
+    "qa:a11y": "node scripts/a11y-audit.mjs",
+    "qa:e2e": "node scripts/e2e-erp.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.0",

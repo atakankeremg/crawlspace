@@ -13,6 +13,7 @@ import { mask, normalize, rule } from '../lib/validate';
 import { BUSINESS_RULES } from '../lib/form-rules';
 import { customers, expenses, invoices, suppliers } from '../lib/records';
 import { loadDemoCompany, removeDemoCompany } from '../lib/demo';
+import { jobUsage } from '../lib/integrity';
 import { removeJob, useStore } from '../lib/store';
 import { ConfirmDialog, Link, PageHead } from '../ui/primitives';
 import { toast } from '../ui/toast';
@@ -234,11 +235,13 @@ export function Settings() {
         open={confirmWipe}
         onClose={() => setConfirmWipe(false)}
         title={`Delete all ${jobs.length} jobs?`}
-        body="Every note, report, photo and data ledger in this account is deleted from this device and from the cloud. This cannot be undone. Export your jobs first if you may need them."
+        body="Every job that has not been invoiced is deleted from this device and from the cloud, with its note, report, photos and data ledger. Invoiced jobs are kept for your books. This cannot be undone; export your data first if you may need it."
         confirmLabel="Delete everything"
         onConfirm={() => {
-          for (const j of jobs) removeJob(j.id);
-          toast('All jobs deleted');
+          // Invoiced jobs, and jobs with costs booked to them, belong to the books and are kept.
+          const kept = jobs.filter((j) => jobUsage(j, invoices.get(), expenses.get()).blocker);
+          for (const j of jobs) if (!kept.includes(j)) removeJob(j.id);
+          toast(kept.length ? `${jobs.length - kept.length} jobs deleted. ${kept.length} invoiced or costed jobs were kept for your books.` : 'All jobs deleted', { kind: kept.length ? 'info' : 'ok' });
         }}
       />
       <ConfirmDialog

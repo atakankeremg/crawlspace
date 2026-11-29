@@ -10,7 +10,9 @@ import { expenses, newExpense, newSupplier, suppliers } from '../lib/records';
 import { useStore } from '../lib/store';
 import type { Expense, ExpenseCategory, ExpenseLine, Supplier } from '../lib/types';
 import { useMoney } from '../lib/use-money';
-import { ConfirmDialog, Dialog, DialogHead, Empty, PageHead, Stat, WhereBadge } from '../ui/primitives';
+import { ConfirmDialog, Dialog, DialogHead, Empty, OpenCell, PageHead, Stat, WhereBadge } from '../ui/primitives';
+import { rowOpen } from '../lib/row';
+import { supplierUsage } from '../lib/integrity';
 import { toast } from '../ui/toast';
 import { DateField, MoneyField, TextField } from '../ui/fields';
 import { useSubmit } from '../lib/use-submit';
@@ -118,6 +120,9 @@ export function Expenses() {
                     <th scope="col" className="num">
                       Total
                     </th>
+                    <th scope="col">
+                      <span className="sr-only">Open</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -150,7 +155,7 @@ function ExpenseRow({ e, onOpen }: { e: Expense; onOpen: () => void }) {
   const money = useMoney();
   const job = jobs.find((j) => j.id === e.jobId);
   return (
-    <tr>
+    <tr {...rowOpen(onOpen)}>
       <td className="nowrap muted">{dateShort(e.date)}</td>
       <td data-label="Supplier">
         <button type="button" className="link-btn" onClick={onOpen}>
@@ -170,6 +175,7 @@ function ExpenseRow({ e, onOpen }: { e: Expense; onOpen: () => void }) {
       <td className="num" data-label="Total">
         {money(expenseTotals(e).totalCents)}
       </td>
+      <OpenCell onOpen={onOpen} label={`expense from ${e.supplierName || 'supplier'}`} />
     </tr>
   );
 }
@@ -329,12 +335,13 @@ function ExpenseForm({ initial, onClose }: { initial: Expense; onClose: () => vo
         open={confirm}
         onClose={() => setConfirm(false)}
         title="Delete this expense?"
-        body="It is removed from your reports and job costs."
+        body="It is removed from your reports and job costs. You can undo this for a few seconds afterwards."
         confirmLabel="Delete expense"
         onConfirm={() => {
+          const saved = expenses.get().find((x) => x.id === e.id);
           expenses.remove(e.id);
-          toast('Expense deleted');
           onClose();
+          toast('Expense deleted', saved ? { action: { label: 'Undo', run: () => expenses.restore(saved) } } : {});
         }}
       />
     </div>
@@ -389,11 +396,14 @@ export function Suppliers() {
                     <th scope="col" className="num">
                       Unpaid
                     </th>
+                    <th scope="col">
+                      <span className="sr-only">Open</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map(({ s, total, count, unpaid, last }) => (
-                    <tr key={s.id}>
+                    <tr key={s.id} {...rowOpen(() => setEditing(s))}>
                       <td>
                         <button type="button" className="link-btn" onClick={() => setEditing(s)}>
                           {s.name}
@@ -413,6 +423,7 @@ export function Suppliers() {
                       <td className={`num ${unpaid ? 'bad-text' : ''}`} data-label="Unpaid">
                         {unpaid ? money(unpaid) : '–'}
                       </td>
+                      <OpenCell onOpen={() => setEditing(s)} label={s.name} />
                     </tr>
                   ))}
                 </tbody>
@@ -443,6 +454,7 @@ function SupplierForm({ initial, onClose }: { initial: Supplier; onClose: () => 
   const root = useRef<HTMLDivElement>(null);
   const set = (patch: Partial<Supplier>) => setS((cur) => ({ ...cur, ...patch }));
   const duplicate = list.find((x) => x.id !== s.id && x.name.trim().toLowerCase() === s.name.trim().toLowerCase());
+  const blocker = supplierUsage(s, expenses.use().items).blocker;
   const errors = [SUPPLIER_RULES.name(s.name), SUPPLIER_RULES.contact(s.contact), SUPPLIER_RULES.email(s.email), SUPPLIER_RULES.phone(s.phone), SUPPLIER_RULES.taxId(s.taxId), duplicate ? 'duplicate' : ''];
   return (
     <div ref={root}>
@@ -476,11 +488,14 @@ function SupplierForm({ initial, onClose }: { initial: Supplier; onClose: () => 
       <TextField label="Address" rows={2} value={s.address} maxLength={400} normalize={normalize.multiline} onChange={(address) => set({ address })} />
       <TextField label="Notes" rows={2} value={s.notes} maxLength={2000} normalize={normalize.multiline} placeholder="Account number, trade discount, branch…" onChange={(notes) => set({ notes })} />
       <div className="dialog-actions">
-        {existing && (
-          <button type="button" className="btn btn-danger-quiet" onClick={() => setConfirm(true)}>
-            <Trash2 aria-hidden="true" /> Delete
-          </button>
-        )}
+        {existing &&
+          (blocker ? (
+            <span className="tiny faint delete-blocked">{blocker}</span>
+          ) : (
+            <button type="button" className="btn btn-danger-quiet" onClick={() => setConfirm(true)}>
+              <Trash2 aria-hidden="true" /> Delete
+            </button>
+          ))}
         <span className="grow" />
         <button type="button" className="btn btn-ghost" onClick={onClose}>
           Cancel
@@ -503,12 +518,13 @@ function SupplierForm({ initial, onClose }: { initial: Supplier; onClose: () => 
         open={confirm}
         onClose={() => setConfirm(false)}
         title={`Delete ${s.name}?`}
-        body="Expenses from this supplier keep the supplier's name."
+        body="The supplier has no expenses. You can undo this for a few seconds afterwards."
         confirmLabel="Delete supplier"
         onConfirm={() => {
+          const saved = list.find((x) => x.id === s.id);
           suppliers.remove(s.id);
-          toast('Supplier deleted');
           onClose();
+          toast(`${s.name} deleted`, saved ? { action: { label: 'Undo', run: () => suppliers.restore(saved) } } : {});
         }}
       />
     </div>

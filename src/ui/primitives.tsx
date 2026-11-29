@@ -1,6 +1,6 @@
 import { useEffect, useRef, type AnchorHTMLAttributes, type ReactNode } from 'react';
 import { dismissToast, useToasts } from './toast';
-import { CircleCheck, Cloud, Cpu, Info, ShieldCheck, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { ChevronRight, CircleCheck, Cloud, Cpu, Info, ShieldCheck, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { linkHandler } from '../lib/router';
 import { STATUS_LABEL } from '../lib/report-text';
 import type { JobState } from '../lib/insights';
@@ -238,3 +238,21 @@ export function Stat({ icon: Icon, label, value, note, alert, to }: { icon: Luci
     <div className={cls}>{body}</div>
   );
 }
+
+/** The explicit "Open" control at the end of a clickable table row. */
+export function OpenCell({ to, onOpen, label }: { to?: string; onOpen?: () => void; label: string }) {
+  return (
+    <td className="open-cell">
+      {to ? (
+        <Link to={to} className="open-btn" aria-label={`Open ${label}`}>
+          Open <ChevronRight aria-hidden="true" />
+        </Link>
+      ) : (
+        <button type="button" className="open-btn" aria-label={`Open ${label}`} onClick={onOpen}>
+          Open <ChevronRight aria-hidden="true" />
+        </button>
+      )}
+    </td>
+  );
+}
+

@@ -14,7 +14,8 @@ import { useSettings } from '../lib/settings';
 import { useStore } from '../lib/store';
 import type { Invoice, InvoiceLine, InvoiceLineKind, Job, PaymentMethod } from '../lib/types';
 import { useMoney } from '../lib/use-money';
-import { ConfirmDialog, Dialog, DialogHead, Empty, Link, PageHead, Stat, WhereBadge } from '../ui/primitives';
+import { ConfirmDialog, Dialog, DialogHead, Empty, Link, OpenCell, PageHead, Stat, WhereBadge } from '../ui/primitives';
+import { rowOpen } from '../lib/row';
 import { toast } from '../ui/toast';
 import { DateField, MoneyField, NumberField, TextField } from '../ui/fields';
 import { useSubmit } from '../lib/use-submit';
@@ -112,11 +113,14 @@ export function Invoices({ status }: { status: string }) {
                   <th scope="col" className="num">
                     Total
                   </th>
+                  <th scope="col">
+                    <span className="sr-only">Open</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((i) => (
-                  <tr key={i.id}>
+                  <tr key={i.id} {...rowOpen(() => navigate(paths.invoice(i.id)))}>
                     <td className="mono nowrap">
                       <Link to={paths.invoice(i.id)}>{i.number}</Link>
                     </td>
@@ -133,6 +137,7 @@ export function Invoices({ status }: { status: string }) {
                     <td className="num" data-label="Total">
                       {money(invoiceTotals(i).totalCents)}
                     </td>
+                    <OpenCell to={paths.invoice(i.id)} label={`invoice ${i.number}`} />
                   </tr>
                 ))}
               </tbody>
@@ -403,8 +408,11 @@ export function InvoicePage({ id }: { id: string }) {
         const { subject, body } = invoiceEmailText({ ...inv, status: 'sent' }, settings, job);
         emailDocument(inv.customer.email, subject, body);
       }
+      const before = inv;
       update({ status: 'sent', sentAt: nowMs() });
-      toast(withEmail ? `${inv.number} opened in your email app and marked as sent` : `${inv.number} marked as sent`);
+      toast(withEmail ? `${inv.number} opened in your email app and marked as sent` : `${inv.number} marked as sent`, {
+        action: { label: 'Undo', run: () => invoices.save({ ...before, updatedAt: nowMs() }) },
+      });
     });
   };
   const email = () => {
@@ -617,9 +625,10 @@ export function InvoicePage({ id }: { id: string }) {
             className="btn btn-primary"
             onClick={() => {
               if (rule.date({ notAfter: now + DAY, notBefore: inv.issueDate - DAY })(paidOn)) return;
+              const before = inv;
               update({ status: 'paid', paidAt: fromIso(paidOn), paymentMethod: method });
               setPaying(false);
-              toast(`${inv.number} paid. It now prints as a receipt.`);
+              toast(`${inv.number} paid. It now prints as a receipt.`, { action: { label: 'Undo', run: () => invoices.save({ ...before, updatedAt: nowMs() }) } });
             }}
           >
             Mark as paid
@@ -630,16 +639,21 @@ export function InvoicePage({ id }: { id: string }) {
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         title={confirm === 'void' ? `Void ${inv.number}?` : `Delete draft ${inv.number}?`}
-        body={confirm === 'void' ? 'A void invoice stays on record with its number but no longer counts as revenue or money owed.' : 'The draft is deleted. Its number can be reused.'}
+        body={
+          confirm === 'void'
+            ? 'This cannot be undone, so the books keep an honest trail. A void invoice stays on record with its number but no longer counts as revenue or money owed. To bill again, create a new invoice.'
+            : 'The draft is deleted and its number can be reused. You can undo this for a few seconds afterwards.'
+        }
         confirmLabel={confirm === 'void' ? 'Void invoice' : 'Delete draft'}
         onConfirm={() => {
           if (confirm === 'void') {
             update({ status: 'void' });
             toast(`${inv.number} voided`);
           } else {
+            const saved = inv;
             invoices.remove(inv.id);
             navigate(paths.invoices(), { replace: true });
-            toast('Draft deleted');
+            toast(`Draft ${saved.number} deleted`, { action: { label: 'Undo', run: () => invoices.restore(saved) } });
           }
         }}
       />

@@ -39,12 +39,24 @@ export function demoCount(): number {
 
 export function removeDemoCompany(): number {
   let n = 0;
-  for (const j of getJobs().filter((x) => x.demo)) {
+  // A sample record that one of your own records points to (an invoice you made for a sample job, an
+  // expense from a sample supplier) is kept, so your own books never lose a reference.
+  const own = {
+    jobs: getJobs().filter((x) => !x.demo),
+    invoices: invoices.get().filter((x) => !x.demo),
+    expenses: expenses.get().filter((x) => !x.demo),
+  };
+  const keep = new Set<string>([
+    ...own.jobs.map((j) => j.customerId ?? ''),
+    ...own.invoices.flatMap((i) => [i.customerId ?? '', i.jobId ?? '']),
+    ...own.expenses.flatMap((e) => [e.supplierId ?? '', e.jobId ?? '']),
+  ]);
+  for (const j of getJobs().filter((x) => x.demo && !keep.has(x.id))) {
     removeJob(j.id);
     n++;
   }
   for (const store of [customers, suppliers, invoices, expenses]) {
-    for (const r of store.get().filter((x) => x.demo)) {
+    for (const r of store.get().filter((x) => x.demo && !keep.has(x.id))) {
       store.remove(r.id);
       n++;
     }

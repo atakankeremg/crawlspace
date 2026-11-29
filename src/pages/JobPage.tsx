@@ -35,7 +35,8 @@ import { navigate, paths } from '../lib/router';
 import { SAMPLE_JOBS } from '../lib/samples';
 import { createSampleJob } from '../lib/sample-jobs';
 import { useSettings } from '../lib/settings';
-import { removeJob, saveJob, takeAutoReport, takePendingNameplate, useStore } from '../lib/store';
+import { removeJob, restoreJob, saveJob, takeAutoReport, takePendingNameplate, useStore } from '../lib/store';
+import { jobUsage } from '../lib/integrity';
 import type { Customer, HazardResolution, Job, LedgerEntry, Signatures } from '../lib/types';
 import { SignaturePad } from '../components/SignaturePad';
 import { ServiceFormDocument } from '../components/Documents';
@@ -43,7 +44,7 @@ import { emailDocument, serviceEmailText } from '../lib/documents';
 import { usePrintDocument } from '../lib/print';
 import { customerForJob } from '../lib/billing';
 import { invoiceTotals } from '../lib/money';
-import { customers, invoices } from '../lib/records';
+import { customers, expenses, invoices } from '../lib/records';
 import { useMoney } from '../lib/use-money';
 import { InvoiceStatusChip, NewInvoiceDialog } from './Invoices';
 import { NumberField, TextField } from '../ui/fields';
@@ -358,7 +359,9 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
               disabled={busy !== null}
               onClick={() => {
                 menuRef.current?.hidePopover();
-                setConfirmDelete(true);
+                const { blocker } = jobUsage(draft, invoices.get(), expenses.get());
+                if (blocker) toast(blocker, { kind: 'info' });
+                else setConfirmDelete(true);
               }}
             >
               <Trash2 aria-hidden="true" /> Delete job
@@ -551,12 +554,13 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title="Delete this job?"
-        body="The note, report, photos and data history are deleted from this device and from your account. This cannot be undone."
+        body="The note, report, photos and data history are deleted from this device and from your account. You can undo this for a few seconds afterwards."
         confirmLabel="Delete job"
         onConfirm={() => {
+          const saved = latestDraft.current;
           removeJob(draft.id);
           navigate(paths.jobs(), { replace: true });
-          toast('Job deleted');
+          toast('Job deleted', { action: { label: 'Undo', run: () => restoreJob(saved) } });
         }}
       />
       {printEl}
