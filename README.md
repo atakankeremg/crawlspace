@@ -2,14 +2,14 @@
 
 **Field reports that work where the signal doesn't.**
 
-Crawlspace is an offline-first web app for field service technicians: heating engineers, plumbers, electricians and HVAC crews. The technician speaks or types a rough site note. Crawlspace turns it into a complete, structured work report on the device with Gemini Nano. A deterministic safety guard runs before the model, and customer identity is removed before any model sees the note. Cloud Gemini is used only where it adds something the device cannot, such as writing the customer's summary in their own language.
+Crawlspace is an offline-first web app for small field service businesses: heating engineers, plumbers, electricians and HVAC crews. It covers the whole job, from the site note to the paid invoice. The technician speaks or types a rough site note. Crawlspace turns it into a complete, structured work report on the device with Gemini Nano. A deterministic safety guard runs before the model, and customer identity is removed before any model sees the note. Cloud Gemini is used only where it adds something the device cannot, such as writing the customer's summary in their own language.
 
 - **Live app:** https://crawlspace-ai.web.app
 - **Source:** https://github.com/atakankeremg/crawlspace
 - **Demo video:** _link added at submission_
 - Built for the Google **#BuildHybridAI** hackathon with **Firebase AI Logic** hybrid inference.
 
-> Try it in Chrome on a desktop or laptop that supports Gemini Nano. Choose **Try it as a guest**, then open one of the three sample jobs. On a device without Gemini Nano the same flow runs on cloud Gemini automatically, and the app shows you which one did the work.
+> Try it in Chrome on a desktop or laptop that supports Gemini Nano. Choose **Try it as a guest**, then open one of the three sample jobs, or load the fictional **sample company** (Today, or Settings → Sample company) to see six months of jobs, invoices, expenses and reports. On a device without Gemini Nano the same flow runs on cloud Gemini automatically, and the app shows you which one did the work.
 
 ---
 
@@ -31,7 +31,18 @@ Cloud-only AI assistants don't help here. They need a connection, and they send 
 | **Customer update in their language** | Cloud Gemini writes a short, plain summary for the customer from the redacted report. Offline, the request is queued and sent automatically later. |
 | **Proof, not promises** | Every job has a *Where your data went* ledger: what ran on the device, what went to the cloud, how long it took, and the exact text that was sent. |
 
-Around that core is a complete product: a dashboard, a job list with search and filters, follow-up tracking, customer and equipment history, printable PDF reports, Google sign-in or guest mode, light and dark themes, and settings that sync across devices.
+### The business side
+
+| | |
+|---|---|
+| **Customers and suppliers** | Records with validated contact and tax details. Jobs link to customers; a customer, supplier or job that the books point to cannot be deleted. |
+| **Invoices** | Drafted from a signed-off job in two taps: call-out, labour at your rate, and the parts from the report priced from your earlier invoices. Gemini (on the device first) writes customer-facing line descriptions from the masked report and estimates time on site; it never sets prices. Send by email, record payments, track overdue invoices; paid invoices print as receipts. |
+| **Expenses** | Photograph a receipt and Gemini reads the supplier, lines and tax. Costs booked to a job feed job profitability. |
+| **Reports** | Profit and loss, tax collected and paid, revenue and costs by month, job profitability, money owed by age, CSV export, and an AI summary of the period written from totals only, never names. |
+| **Documents** | A4 invoice, receipt and service report with signatures, printed or saved as PDF, or shared. |
+| **Data entry that holds up** | Input masks and validation on every form, inline messages, undo for the latest change, and a clear reason when something cannot be done. |
+
+Around that is a complete product: a dashboard, job search and filters, follow-up tracking, equipment history with service reminders, Google sign-in or guest mode, light and dark themes, and settings that sync across devices.
 
 ## Hybrid AI design
 
@@ -45,6 +56,9 @@ Every step runs where it makes the most sense. This is a deliberate choice for e
 | Structured report | **Gemini Nano** (`PREFER_ON_DEVICE`) | Runs where the work happens, with no network, at no cost per call. Falls back to cloud Gemini when the device has no model. |
 | Nameplate photo | **Gemini Nano** (`PREFER_ON_DEVICE`) | Photos stay on the device when Gemini Nano can read images; otherwise the photo goes to cloud Gemini and is listed in the ledger. |
 | Customer update | **Cloud Gemini** (`PREFER_IN_CLOUD`) | A larger model writes in the customer's language. It only receives the redacted report. Queued while offline. |
+| Invoice lines | **Gemini Nano** (`PREFER_ON_DEVICE`) | Short, structured rewrite of report facts after redaction. Prices always come from the technician's rates and price history. |
+| Receipt reading | **Gemini Nano** (`PREFER_ON_DEVICE`) | The receipt photo stays on the device when Gemini Nano can read images. |
+| Period summary | **Gemini Nano** (`PREFER_ON_DEVICE`) | Receives only aggregate figures (totals and category names). |
 
 The technician can change the policy in **Settings → AI & privacy**. The three options map directly to Firebase AI Logic inference modes:
 
@@ -72,7 +86,7 @@ flowchart LR
 |---|---|
 | **Firebase AI Logic** | `getGenerativeModel` with `InferenceMode.PREFER_ON_DEVICE`, `PREFER_IN_CLOUD`, `ONLY_ON_DEVICE` and `ONLY_IN_CLOUD`. JSON schemas are shared between on-device `responseConstraint` and cloud `responseJsonSchema`. Streaming output, `inferenceSource` recorded per step, multimodal image input on-device. See [`src/ai/engine.ts`](src/ai/engine.ts). |
 | **App Check** | reCAPTCHA Enterprise in production; a registered debug token for local development only. Enforced for AI Logic. |
-| **Cloud Firestore** | Jobs and settings per user, with the persistent local cache so every write works offline and syncs later. Security rules in [`firestore.rules`](firestore.rules). |
+| **Cloud Firestore** | Jobs, customers, suppliers, invoices, expenses and settings per user, with the persistent local cache so every write works offline and syncs later. Security rules in [`firestore.rules`](firestore.rules). |
 | **Authentication** | Guest (anonymous) or Google. A guest account is upgraded in place with `linkWithPopup`, so no work is lost. |
 | **Remote Config** | The cloud model name and extra hazard patterns can be changed without a release. Template in [`remoteconfig.template.json`](remoteconfig.template.json). |
 | **Hosting** | Static hosting with security headers; the app is a PWA and its shell is precached by a service worker. |
@@ -133,6 +147,7 @@ npx tsc -b      # type check
 npm run lint    # oxlint
 npm run build   # production build with service worker
 npm run qa:a11y # axe-core WCAG 2.2 AA + overflow + console errors, every page, both themes, desktop and phone
+npm run qa:e2e  # a full business scenario in Chrome: customers, invoices, payments, expenses, undo, delete rules
 ```
 
 ## Project structure
@@ -140,10 +155,12 @@ npm run qa:a11y # axe-core WCAG 2.2 AA + overflow + console errors, every page, 
 ```
 src/
   ai/          Firebase AI Logic models, prompts, JSON schemas, output normalisation
-  lib/         safety guard, redaction, pipeline, Firestore store, session, settings,
-               speech, router, derived views (customers, equipment, follow-ups, ledger stats)
+  lib/         safety guard, redaction, pipeline, Firestore stores, session, settings,
+               speech, router, money and finance reports, billing, documents, validation,
+               integrity rules, sample company, derived views
   components/  app shell, quick note, voice control, report, hazards, ledger
-  pages/       Today, Jobs, Job, Follow-ups, Customers, Equipment, Privacy & AI, Settings, Welcome
+  pages/       Today, Jobs, Job, Follow-ups, Invoices, Expenses, Suppliers, Reports,
+               Customers, Equipment, Privacy & AI, Settings, Welcome
   ui/          dialogs, toasts, badges and other primitives
 tests/         node:test unit tests
 ```
@@ -155,7 +172,7 @@ The code in this repository was written during the #BuildHybridAI submission per
 - `src/components/Charts.tsx`: the donut and bar charts, adapted from a dashboard in a previous project.
 - `scripts/a11y-audit.mjs`: the accessibility audit, adapted from the author's website QA script.
 
-The sample jobs, names, phone numbers and the nameplate image in `public/samples` are fictional.
+The sample jobs, the sample company (`src/lib/demo-data.ts`), all names, addresses, phone numbers (Ofcom drama ranges), emails (`example.com`) and the nameplate image in `public/samples` are fictional. Fonts: Manrope and Plus Jakarta Sans (SIL Open Font License), self-hosted via Fontsource.
 
 ## License
 
