@@ -489,6 +489,28 @@ svg.lucide {
 .crumbs a {
   text-decoration: none;
 }
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.back-btn:hover {
+  border-color: var(--ink);
+}
+.back-btn svg {
+  width: 16px;
+  height: 16px;
+}
 .crumbs a:hover {
   color: var(--ink);
   text-decoration: underline;
@@ -1327,8 +1349,13 @@ a.stat:hover {
   color: var(--ink);
   box-shadow: var(--shadow-lg);
   position-area: bottom span-left;
-  position-try-fallbacks: flip-block, flip-inline;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
   margin-top: 6px;
+}
+/* Opened from the account chip at the bottom of the sidebar: above it, growing to the right. */
+#user-menu[data-from='side'] {
+  position-area: top span-right;
+  margin: 0 0 8px;
 }
 .menu-head {
   display: flex;

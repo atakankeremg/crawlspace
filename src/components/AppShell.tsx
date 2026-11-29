@@ -187,13 +187,19 @@ function Nav({ onNavigate, onQuickNote }: { onNavigate?: () => void; onQuickNote
   );
 }
 
+/** The account menu opens next to whichever button opened it: upwards from the sidebar, downwards from the top bar. */
+function menuFrom(where: 'side' | 'top') {
+  const m = document.getElementById('user-menu');
+  if (m) m.dataset.from = where;
+}
+
 function UserChip() {
   const { user, isGuest } = useSession();
   const settings = useSettings();
   const name = settings.profile.name || user?.displayName || (isGuest ? 'Guest technician' : 'Technician');
   return (
     <>
-      <button type="button" className="user-chip" popoverTarget="user-menu" aria-label="Account menu">
+      <button type="button" className="user-chip" popoverTarget="user-menu" aria-label="Account menu" onClick={() => menuFrom("side")}>
         <Avatar name={name} photo={user?.photoURL} />
         <span className="who">
           <strong>{name}</strong>
@@ -491,7 +497,7 @@ function TopbarAvatar() {
   const settings = useSettings();
   const name = settings.profile.name || user?.displayName || (isGuest ? 'Guest' : 'Technician');
   return (
-    <button type="button" className="icon-btn mobile-only" popoverTarget="user-menu" aria-label="Account menu">
+    <button type="button" className="icon-btn mobile-only" popoverTarget="user-menu" aria-label="Account menu" onClick={() => menuFrom("top")}>
       <Avatar name={name} photo={user?.photoURL} />
     </button>
   );

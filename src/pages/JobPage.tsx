@@ -50,7 +50,7 @@ import { InvoiceStatusChip, NewInvoiceDialog } from './Invoices';
 import { NumberField, TextField } from '../ui/fields';
 import { mask, normalize, rule } from '../lib/validate';
 import { CUSTOMER_RULES } from '../lib/form-rules';
-import { ConfirmDialog, Dialog, DialogHead, Empty, Link, SignedChip, StateChip } from '../ui/primitives';
+import { BackButton, ConfirmDialog, Dialog, DialogHead, Empty, Link, SignedChip, StateChip } from '../ui/primitives';
 import { toast } from '../ui/toast';
 
 type Busy = 'report' | 'nameplate' | 'update' | null;
@@ -291,11 +291,9 @@ function JobEditor({ job, pending }: { job: Job; pending: boolean }) {
         </div>
       </div>
 
-      <nav className="crumbs no-print" aria-label="Breadcrumb">
-        <Link to={paths.jobs()}>Jobs</Link>
-        <span aria-hidden="true">/</span>
-        <span className="faint">{jobTitle(draft)}</span>
-      </nav>
+      <div className="crumbs no-print">
+        <BackButton to={paths.jobs()} label="Back" />
+      </div>
       <header className="job-head">
         <div className="grow">
           <h1 tabIndex={-1}>{jobTitle(draft)}</h1>

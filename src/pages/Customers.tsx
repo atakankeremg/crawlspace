@@ -13,7 +13,7 @@ import { useStore } from '../lib/store';
 import type { CustomerRecord, Invoice, Job } from '../lib/types';
 import { useMoney } from '../lib/use-money';
 import { nowMs } from '../lib/dates';
-import { ConfirmDialog, Dialog, DialogHead, Empty, Link, OpenCell, PageHead } from '../ui/primitives';
+import { ConfirmDialog, Dialog, DialogHead, Empty, Link, BackButton, OpenCell, PageHead } from '../ui/primitives';
 import { rowOpen } from '../lib/row';
 import { customerUsage } from '../lib/integrity';
 import { toast } from '../ui/toast';
@@ -257,12 +257,7 @@ export function CustomerPage({ ckey }: { ckey: string }) {
   return (
     <>
       <PageHead
-        crumbs={
-          <>
-            <Link to={paths.customers}>Customers</Link>
-            <span aria-hidden="true">/</span>
-          </>
-        }
+        crumbs={<BackButton to={paths.customers} label="Back" />}
         title={row.name || row.email || 'Customer'}
         sub={`${row.jobs.length} job${row.jobs.length === 1 ? '' : 's'} · ${row.invoices.length} invoice${row.invoices.length === 1 ? '' : 's'}${row.company ? ` · ${row.company}` : ''}`}
         actions={

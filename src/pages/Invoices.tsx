@@ -14,7 +14,7 @@ import { useSettings } from '../lib/settings';
 import { useStore } from '../lib/store';
 import type { Invoice, InvoiceLine, InvoiceLineKind, Job, PaymentMethod } from '../lib/types';
 import { useMoney } from '../lib/use-money';
-import { ConfirmDialog, Dialog, DialogHead, Empty, Link, OpenCell, PageHead, Stat, WhereBadge } from '../ui/primitives';
+import { ConfirmDialog, Dialog, DialogHead, Empty, Link, BackButton, OpenCell, PageHead, Stat, WhereBadge } from '../ui/primitives';
 import { rowOpen } from '../lib/row';
 import { toast } from '../ui/toast';
 import { DateField, MoneyField, NumberField, TextField } from '../ui/fields';
@@ -435,12 +435,7 @@ export function InvoicePage({ id }: { id: string }) {
   return (
     <>
       <PageHead
-        crumbs={
-          <>
-            <Link to={paths.invoices()}>Invoices</Link>
-            <span aria-hidden="true">/</span>
-          </>
-        }
+        crumbs={<BackButton to={paths.invoices()} label="Back" />}
         title={`${inv.status === 'paid' ? 'Receipt' : 'Invoice'} ${inv.number}`}
         sub={
           <span className="row-wrap" style={{ gap: 8 }}>

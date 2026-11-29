@@ -1,7 +1,7 @@
 import { useEffect, useRef, type AnchorHTMLAttributes, type ReactNode } from 'react';
 import { dismissToast, useToasts } from './toast';
-import { ChevronRight, CircleCheck, Cloud, Cpu, Info, ShieldCheck, TriangleAlert, X, type LucideIcon } from 'lucide-react';
-import { linkHandler } from '../lib/router';
+import { ArrowLeft, ChevronRight, CircleCheck, Cloud, Cpu, Info, ShieldCheck, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { goBack, linkHandler } from '../lib/router';
 import { STATUS_LABEL } from '../lib/report-text';
 import type { JobState } from '../lib/insights';
 import type { StepWhere } from '../lib/types';
@@ -253,6 +253,15 @@ export function OpenCell({ to, onOpen, label }: { to?: string; onOpen?: () => vo
         </button>
       )}
     </td>
+  );
+}
+
+/** A clear Back button for detail pages: back to the previous app page, or to the list it belongs to. */
+export function BackButton({ to, label }: { to: string; label: string }) {
+  return (
+    <button type="button" className="back-btn no-print" onClick={() => goBack(to)}>
+      <ArrowLeft aria-hidden="true" /> {label}
+    </button>
   );
 }
 

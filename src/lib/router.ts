@@ -62,10 +62,18 @@ function sync() {
 
 window.addEventListener('popstate', sync);
 
+/** Goes back one page inside the app, or to `fallback` when the page was opened directly. */
+export function goBack(fallback: string): void {
+  if (((history.state as { idx?: number } | null)?.idx ?? 0) > 0) history.back();
+  else navigate(fallback);
+}
+
 export function navigate(to: string, { replace = false } = {}) {
   if (to === `${location.pathname}${location.search}`) return;
-  if (replace) history.replaceState(null, '', to);
-  else history.pushState(null, '', to);
+  // `idx` counts in-app steps, so a Back button knows whether there is an app page to go back to.
+  const idx = (history.state as { idx?: number } | null)?.idx ?? 0;
+  if (replace) history.replaceState({ idx }, '', to);
+  else history.pushState({ idx: idx + 1 }, '', to);
   sync();
   if (replace) return;
   const hash = new URL(to, location.href).hash;
