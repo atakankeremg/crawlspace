@@ -62,7 +62,7 @@ export const DEFAULT_BUSINESS: Business = {
 
 export const DEFAULT_SETTINGS: Settings = {
   profile: { name: '', company: '', trade: 'Heating & plumbing' },
-  theme: 'system',
+  theme: 'light',
   accent: 'amber',
   density: 'comfortable',
   aiMode: 'prefer_on_device',
