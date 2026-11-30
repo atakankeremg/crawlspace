@@ -55,8 +55,7 @@ function cloudJson(schema: object, temperature: number) {
  * Without a local model (other browsers, unsupported hardware) the same request
  * transparently runs on cloud Gemini, after on-device redaction.
  */
-function structureModel(): GenerativeModel {
-  const mode = LOCAL_FIRST_MODE[getSettings().aiMode];
+function structureModel(mode: InferenceMode): GenerativeModel {
   return cached('structure', mode, () =>
     getGenerativeModel(ai, {
       mode,
@@ -66,8 +65,7 @@ function structureModel(): GenerativeModel {
   );
 }
 
-function nameplateModel(): GenerativeModel {
-  const mode = LOCAL_FIRST_MODE[getSettings().aiMode];
+function nameplateModel(mode: InferenceMode): GenerativeModel {
   return cached('nameplate', mode, () =>
     getGenerativeModel(ai, {
       mode,
@@ -120,6 +118,32 @@ function assertLocalAllowed() {
   if (getSettings().aiMode === 'only_on_device' && !('LanguageModel' in globalThis)) {
     throw new OnDeviceOnlyError('this browser has no on-device model');
   }
+}
+
+/** How long an on-device-first step waits for Chrome to say whether Gemini Nano is ready. */
+const DEVICE_CHECK_MS = 8000;
+
+/**
+ * The inference mode for an on-device-first step. Right after a cold start,
+ * Chrome can leave `LanguageModel.availability()` unanswered, and the SDK waits
+ * for that answer with no time limit before it chooses device or cloud. In
+ * "prefer on device", a step that gets no answer in time runs in the cloud,
+ * where the ledger records it like any other cloud request. The other modes
+ * are unchanged: "on-device only" still never reaches the cloud.
+ */
+async function localFirstMode(createOptions: object): Promise<InferenceMode> {
+  const pref = getSettings().aiMode;
+  if (pref !== 'prefer_on_device') return LOCAL_FIRST_MODE[pref];
+  const lm = (globalThis as { LanguageModel?: LanguageModelGlobal }).LanguageModel;
+  if (!lm) return InferenceMode.PREFER_ON_DEVICE;
+  const answered = await Promise.race([
+    lm.availability(createOptions).then(
+      () => true,
+      () => true,
+    ),
+    new Promise<boolean>((resolve) => setTimeout(resolve, DEVICE_CHECK_MS, false)),
+  ]);
+  return answered ? InferenceMode.PREFER_ON_DEVICE : InferenceMode.ONLY_IN_CLOUD;
 }
 
 // ---------- On-device model status ----------
@@ -251,13 +275,13 @@ function entry(step: LedgerEntry['step'], label: string, res: RunResult<unknown>
 export async function structureNote(redactedNote: string, onText?: (t: string) => void) {
   const prompt = structurePrompt(redactedNote);
   assertLocalAllowed();
-  const res = await runJson(structureModel(), prompt, onText);
+  const res = await runJson(structureModel(await localFirstMode(STRUCTURE_CREATE)), prompt, onText);
   return { report: normalizeReport(res.data), entry: entry('structure', 'Structured work report', res, prompt) };
 }
 
 export async function readNameplate(jpegBase64: string) {
   assertLocalAllowed();
-  const res = await runJson(nameplateModel(), [NAMEPLATE_PROMPT, { type: 'inlineData', inlineData: { data: jpegBase64, mimeType: 'image/jpeg' } }]);
+  const res = await runJson(nameplateModel(await localFirstMode(NAMEPLATE_CREATE)), [NAMEPLATE_PROMPT, { type: 'inlineData', inlineData: { data: jpegBase64, mimeType: 'image/jpeg' } }]);
   const kb = Math.round((jpegBase64.length * 3) / 4 / 1024);
   return {
     nameplate: normalizeNameplate(res.data),
@@ -303,8 +327,7 @@ export async function transcribeAudio(wavBase64: string, seconds: number, langua
 // ---------- Business AI: receipts, invoice lines, period summary ----------
 
 /** Generic on-device-first model for a schema; image input when `withImage`. */
-function localFirstModel(kind: string, schema: object, temperature: number, withImage = false): GenerativeModel {
-  const mode = LOCAL_FIRST_MODE[getSettings().aiMode];
+function localFirstModel(mode: InferenceMode, kind: string, schema: object, temperature: number, withImage = false): GenerativeModel {
   return cached(kind, mode, () =>
     getGenerativeModel(ai, {
       mode,
@@ -357,7 +380,7 @@ function normalizeReceipt(raw: unknown): ReceiptReading {
 /** Reads a receipt photo, on the device when Gemini Nano can read images. */
 export async function readReceipt(jpegBase64: string) {
   assertLocalAllowed();
-  const res = await runJson(localFirstModel('receipt', RECEIPT_SCHEMA, 0, true), [RECEIPT_PROMPT, { type: 'inlineData', inlineData: { data: jpegBase64, mimeType: 'image/jpeg' } }]);
+  const res = await runJson(localFirstModel(await localFirstMode(NAMEPLATE_CREATE), 'receipt', RECEIPT_SCHEMA, 0, true), [RECEIPT_PROMPT, { type: 'inlineData', inlineData: { data: jpegBase64, mimeType: 'image/jpeg' } }]);
   const kb = Math.round((jpegBase64.length * 3) / 4 / 1024);
   return {
     reading: normalizeReceipt(res.data),
@@ -375,7 +398,7 @@ export interface DraftLine {
 export async function draftInvoiceLines(facts: Parameters<typeof invoiceLinesPrompt>[0], redactions: number) {
   assertLocalAllowed();
   const prompt = invoiceLinesPrompt(facts);
-  const res = await runJson(localFirstModel('invoice_lines', INVOICE_LINES_SCHEMA, 0.1), prompt);
+  const res = await runJson(localFirstModel(await localFirstMode(STRUCTURE_CREATE), 'invoice_lines', INVOICE_LINES_SCHEMA, 0.1), prompt);
   const r = asRecord(res.data);
   const lines: DraftLine[] = (Array.isArray(r.lines) ? r.lines : [])
     .map((x) => {
@@ -398,7 +421,7 @@ export interface BusinessSummary {
 export async function summariseBusiness(facts: object) {
   assertLocalAllowed();
   const prompt = businessSummaryPrompt(facts);
-  const res = await runJson(localFirstModel('business_summary', SUMMARY_SCHEMA, 0.3), prompt);
+  const res = await runJson(localFirstModel(await localFirstMode(STRUCTURE_CREATE), 'business_summary', SUMMARY_SCHEMA, 0.3), prompt);
   const r = asRecord(res.data);
   const summary: BusinessSummary = { headline: asString(r.headline), points: asStrings(r.points).slice(0, 3), watch: asString(r.watch) };
   return { summary, entry: entry('business_summary', 'Wrote the period summary from totals', res, prompt) };
