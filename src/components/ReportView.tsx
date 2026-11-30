@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { PenLine, TriangleAlert, UserRoundPen } from 'lucide-react';
 import { linesToList, parsePartLine, parseReadingLine, partLine, readingLine, STATUS_LABEL } from '../lib/report-text';
-import { effectiveStatus } from '../lib/safety';
+import { effectiveStatus, HAZARD_LABELS } from '../lib/safety';
 import type { HazardFlag, Nameplate, WorkReport } from '../lib/types';
 import { StateChip } from '../ui/primitives';
 
@@ -61,6 +61,8 @@ export function ReportView({
   onEdit?: (report: WorkReport) => void;
 }) {
   const { status, overridden } = effectiveStatus(report.status, hazards);
+  // The summary is model-written; open hazards come from the rules and lead it, so the model cannot leave them out.
+  const openHazards = [...new Set(hazards.filter((h) => !h.resolution).map((h) => HAZARD_LABELS[h.category]))];
   const [editing, setEditing] = useState(false);
   if (editing && onEdit)
     return (
@@ -105,7 +107,17 @@ export function ReportView({
           )}
         </div>
       </div>
-      {report.summary && <p className="rv-summary">{report.summary}</p>}
+      {(report.summary || openHazards.length > 0) && (
+        <p className="rv-summary">
+          {openHazards.length > 0 && (
+            <strong className="rv-summary-hazard">
+              <TriangleAlert aria-hidden="true" />
+              {openHazards.join(', ')}: no action recorded yet.
+            </strong>
+          )}
+          {report.summary}
+        </p>
+      )}
       {report.problem && (
         <div className="rv-block">
           <h3 className="label-caps">Fault found</h3>

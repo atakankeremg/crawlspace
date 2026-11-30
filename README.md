@@ -6,7 +6,7 @@ Crawlspace is an offline-first web app for small field service businesses: heati
 
 - **Live app:** https://crawlspace-ai.web.app
 - **Source:** https://github.com/atakankeremg/crawlspace
-- **Demo video:** _link added at submission_
+- **Demo video:** https://youtu.be/Y-yAGUgtuNU
 - Built for the Google **#BuildHybridAI** hackathon with **Firebase AI Logic** hybrid inference.
 
 > Try it in Chrome on a desktop or laptop that supports Gemini Nano. Choose **Try it as a guest**, then open one of the three sample jobs, or load the fictional **sample company** (Today, or Settings → Sample company) to see six months of jobs, invoices, expenses and reports. On a device without Gemini Nano the same flow runs on cloud Gemini automatically, and the app shows you which one did the work.
@@ -62,7 +62,7 @@ Every step runs where it makes the most sense. This is a deliberate choice for e
 
 The technician can change the policy in **Settings → AI & privacy**. The three options map directly to Firebase AI Logic inference modes:
 
-- **Hybrid:** on-device first.
+- **Hybrid:** on-device first. Right after a cold start Chrome can leave the model check (`LanguageModel.availability()`) unanswered, and the SDK would wait for it indefinitely; if there is no answer within 8 seconds, that step runs on cloud Gemini and the ledger shows it.
 - **On-device only:** nothing ever goes to a cloud model.
 - **Cloud only:** for devices without Gemini Nano.
 
@@ -98,6 +98,7 @@ flowchart LR
 - It runs on the raw note before the model.
 - It ignores explicit negations ("no smell of gas"), but only directly before the match.
 - It never lets a model remove a hazard; the model can only add hazards.
+- An open hazard leads the report summary on screen, so a model-written summary cannot leave it out.
 - Its status rule is simple: any open hazard means **Unsafe**. Handled hazards still downgrade "resolved" to "needs follow-up" unless every one was a false alarm.
 
 ## Privacy

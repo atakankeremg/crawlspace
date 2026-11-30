@@ -51,3 +51,15 @@ test('a new AI-flagged hazard does not inherit another hazard\'s resolution on r
   assert.equal(ladder.resolution, undefined, 'an unreviewed hazard was auto-resolved, unlocking sign-off');
 });
 
+
+test('customer update prompt: no address placeholder when no address is recorded', async () => {
+  const { customerUpdatePrompt } = await import('../src/ai/prompts.ts');
+  const report = { equipment: 'Boiler', location: '', summary: 'Replaced the valve.', problem: '', actions: [], parts: [], readings: [], status: 'resolved', follow_ups: [], hazards: [] } as const;
+  const blank = customerUpdatePrompt({ ...report, actions: [], parts: [], readings: [], follow_ups: [], hazards: [] }, [], 'Spanish', { name: true, address: false });
+  assert.doesNotMatch(blank, /\{\{customer_address\}\}/);
+  assert.match(blank, /\{\{customer_name\}\}/);
+  const known = customerUpdatePrompt({ ...report, actions: [], parts: [], readings: [], follow_ups: [], hazards: [] }, [], 'Spanish', { name: true, address: true });
+  assert.match(known, /\{\{customer_address\}\}/);
+  const nameless = customerUpdatePrompt({ ...report, actions: [], parts: [], readings: [], follow_ups: [], hazards: [] }, [], 'Spanish', { name: false, address: false });
+  assert.doesNotMatch(nameless, /\{\{customer_(name|address)\}\}/);
+});

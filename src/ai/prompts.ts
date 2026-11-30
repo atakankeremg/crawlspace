@@ -1,5 +1,5 @@
-import type { HazardFlag, WorkReport } from '../lib/types';
-import { HAZARD_LABELS } from '../lib/safety';
+import type { HazardFlag, WorkReport } from '../lib/types.ts';
+import { HAZARD_LABELS } from '../lib/safety.ts';
 
 /**
  * Instructions live in the prompt itself (not systemInstruction) because the
@@ -31,16 +31,29 @@ Transcribe exactly what is printed. Do not guess: use "" for anything not clearl
 - manufacturer, model_number, serial_number, manufacture_year (four digits if printed, else "").
 - ratings: printed ratings such as voltage, current, power, pressure, gas type, refrigerant.`;
 
-export function customerUpdatePrompt(report: WorkReport, hazards: HazardFlag[], language: string): string {
+/** Which customer details are on record. A placeholder for a missing detail would come back unfilled, so the model is not offered one. */
+export interface KnownCustomer {
+  name: boolean;
+  address: boolean;
+}
+
+export function customerUpdatePrompt(report: WorkReport, hazards: HazardFlag[], language: string, known: KnownCustomer): string {
   const safety =
     hazards.length === 0
       ? 'No safety issues were recorded.'
       : hazards
           .map((h) => `- ${HAZARD_LABELS[h.category]}: "${h.evidence}" -> ${h.resolution ? `technician action: ${h.resolution.replaceAll('_', ' ')}` : 'NOT YET RESOLVED'}`)
           .join('\n');
+  const who = [
+    known.name ? 'Address the customer as {{customer_name}}.' : "The customer's name is not on record: greet them politely without a name.",
+    known.address ? 'If you mention the property, write {{customer_address}}.' : 'The address is not on record: do not mention the address.',
+    known.name || known.address ? "Keep these placeholders exactly; they are filled in on the technician's device." : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return `You write short visit summaries that field-service companies send to their customers.
 Write in ${language}. Plain, warm, professional. No jargon, no part numbers unless useful. Under 140 words.
-Address the customer as {{customer_name}}. If you mention the property, write {{customer_address}}. Keep these placeholders exactly; they are filled in on the technician's device.
+${who}
 Only state facts from the report. Never promise prices, dates or warranties that are not in the report.
 If any safety issue is listed, the message must state it clearly in the first two sentences and say exactly what the customer should do.
 missing_info: up to 3 short questions the technician should answer before sending (for example a missing reading or an unclear part). Write missing_info in English. Return [] if nothing important is missing.

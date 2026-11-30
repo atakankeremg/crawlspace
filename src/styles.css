@@ -1873,6 +1873,19 @@ a.stat:hover {
   background: var(--surface-2);
   border-radius: 0 10px 10px 0;
 }
+.rv-summary-hazard {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--bad);
+  font-weight: 650;
+}
+.rv-summary-hazard svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
 .rv-block {
   display: flex;
   flex-direction: column;

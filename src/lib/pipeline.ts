@@ -93,7 +93,10 @@ export async function buildCustomerUpdate(job: Job): Promise<Job> {
     throw new Error('The report could not be prepared for the cloud safely. Edit the note and rewrite the report.');
   }
   const hazards = job.hazards.map((h, i) => ({ ...h, evidence: parsed.evidence[i] ?? '' }));
-  const { update, entry } = await draftCustomerUpdate(parsed.report, hazards, job.language, red.count);
+  const { update, entry } = await draftCustomerUpdate(parsed.report, hazards, job.language, red.count, {
+    name: job.customer.name.trim() !== '',
+    address: job.customer.address.trim() !== '',
+  });
   return {
     ...job,
     customerUpdate: {
