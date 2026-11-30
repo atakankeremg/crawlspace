@@ -6,18 +6,23 @@ import { expenses, invoices } from '../lib/records';
 import { useSessionLog } from '../lib/ai-log';
 import { Donut, HBars } from '../components/Charts';
 import { paths } from '../lib/router';
+import { cloudModelName } from '../lib/firebase';
 import { useSettings } from '../lib/settings';
 import { useStore } from '../lib/store';
 import type { Job, LedgerEntry, StepWhere } from '../lib/types';
 import { Empty, Link, PageHead, Stat, WhereBadge } from '../ui/primitives';
 
+/** `engine: ''` means the cloud model, whose name comes from Remote Config at render time. */
 const ROUTING: { step: string; where: StepWhere; engine: string; why: string }[] = [
   { step: 'Safety guard', where: 'rules', engine: 'Rules', why: 'Deterministic checks for gas, CO, electrical and other hazards. A small model can miss these; a rule cannot be talked out of them.' },
   { step: 'Identity redaction', where: 'rules', engine: 'Rules', why: 'Names, addresses, emails and phone numbers become placeholders before any model, local or cloud, sees the note.' },
   { step: 'Voice dictation', where: 'on_device', engine: 'Chrome speech', why: 'Works with no signal and keeps the recording on the device. Cloud transcription is opt-in.' },
   { step: 'Structured report', where: 'on_device', engine: 'Gemini Nano', why: 'Runs where the work happens, often with no signal. No per-call cost. Falls back to cloud Gemini if the device has no model.' },
   { step: 'Nameplate photo', where: 'on_device', engine: 'Gemini Nano', why: 'Photos stay on the device when Gemini Nano can read images. Otherwise the photo goes to cloud Gemini and is listed below; photos cannot be redacted.' },
-  { step: 'Customer update', where: 'in_cloud', engine: 'Gemini', why: 'Written in the customer’s language with a larger model. Only the redacted report is sent; names are filled back in locally. Queued while offline.' },
+  { step: 'Customer update', where: 'in_cloud', engine: '', why: 'Written in the customer’s language with a larger model. Only the redacted report is sent; names are filled back in locally. Queued while offline.' },
+  { step: 'Invoice lines', where: 'on_device', engine: 'Gemini Nano', why: 'Drafts line descriptions and labour time from the redacted report. Prices always come from your own rates and earlier invoices, never from a model.' },
+  { step: 'Receipt photo', where: 'on_device', engine: 'Gemini Nano', why: 'Reads supplier, lines and tax from a receipt. The photo stays on the device when Gemini Nano can read images; otherwise it goes to cloud Gemini and is listed below.' },
+  { step: 'Period summary', where: 'on_device', engine: 'Gemini Nano', why: 'Written from totals and category names only. No customer or supplier name reaches the model.' },
 ];
 
 const STEP_LABEL: Record<LedgerEntry['step'], string> = {
@@ -146,7 +151,7 @@ export function Privacy() {
                 <li key={r.step} className="stack-sm" style={{ padding: '10px 0' }}>
                   <div className="row between">
                     <strong>{r.step}</strong>
-                    <WhereBadge where={r.where} engine={r.where === 'rules' ? undefined : r.engine} />
+                    <WhereBadge where={r.where} engine={r.where === 'rules' ? undefined : r.engine || cloudModelName()} />
                   </div>
                   <span className="small muted">{r.why}</span>
                 </li>

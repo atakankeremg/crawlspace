@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asString, asStrings, reconcileReceiptLines } from '../src/ai/values.ts';
+import { asString, asStrings, reconcileReceiptLines, uniqueLines } from '../src/ai/values.ts';
 
 test('empty stand-ins from the model become empty strings', () => {
   for (const v of ['[]', '{}', 'N/A', 'n/a', 'none', 'null', '-', '  [ ]  ']) assert.equal(asString(v), '');
@@ -50,4 +50,8 @@ test('receipt lines: correct unit prices, or no printed total, are left alone', 
   // Neither reading matches the total: keep what the model read rather than guess.
   const unclear = [{ description: 'PRV', qty: 2, unitCents: 999 }];
   assert.deepEqual(reconcileReceiptLines(unclear, 550, 3300), unclear);
+});
+
+test('follow-ups: the same item twice, differing only in case, spacing or a full stop, is kept once', () => {
+  assert.deepEqual(uniqueLines(['Email invoice to Maria', 'email invoice to  Maria.', 'Call the gas emergency line', 'Email invoice to Maria']), ['Email invoice to Maria', 'Call the gas emergency line']);
 });

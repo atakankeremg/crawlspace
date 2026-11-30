@@ -56,6 +56,16 @@ export function Expenses() {
     }
   };
 
+  /** A fictional supplier receipt, so the photo flow can be tried without a receipt to hand. */
+  const scanSample = async () => {
+    try {
+      const blob = await (await fetch('/samples/receipt-supplier.jpg')).blob();
+      await scan(new File([blob], 'sample-receipt.jpg', { type: 'image/jpeg' }));
+    } catch (e) {
+      toast(errorText(e), { kind: 'error' });
+    }
+  };
+
   return (
     <>
       <PageHead
@@ -65,6 +75,9 @@ export function Expenses() {
           <>
             <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()} disabled={scanning}>
               <Camera aria-hidden="true" /> {scanning ? 'Reading receipt…' : 'Scan receipt'}
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={() => void scanSample()} disabled={scanning}>
+              Try a sample receipt
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setEditing(newExpense())}>
               <Plus aria-hidden="true" /> Add expense

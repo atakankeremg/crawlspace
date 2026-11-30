@@ -10,7 +10,8 @@ export function jobState(job: Job): JobState {
 }
 
 export function jobTitle(job: Job): string {
-  return job.title || job.report?.equipment || job.rawNote.trim().slice(0, 48) || 'Untitled job';
+  const t = job.title.trim() || job.report?.equipment || job.rawNote.trim().slice(0, 48);
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Untitled job';
 }
 
 /** A job that was opened but never given any content. */

@@ -13,6 +13,17 @@ export const asString = (v: unknown): string => {
 
 export const asStrings = (v: unknown): string[] => (Array.isArray(v) ? v.map(asString).filter(Boolean) : []);
 
+/** Drops repeats that differ only in case, spacing or a trailing full stop, keeping the first wording. */
+export function uniqueLines(lines: string[]): string[] {
+  const seen = new Set<string>();
+  return lines.filter((l) => {
+    const key = l.toLowerCase().replace(/\s+/g, ' ').replace(/[.\s]+$/, '').trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 
 const NOT_DONE = /^(?:(?:the )?technician )?(?:did ?n[o']t|didnt|did not|has not|hasn't|was not|wasn't|not|no |could not|couldn't|unable to)\b/i;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  jobTitle,
   allFollowUps,
   customersFrom,
   equipmentFrom,
@@ -172,4 +173,10 @@ test('shouted nameplate text is tidied for display, codes are not', async () => 
   assert.equal(tidyCase('EXAMPLE THERMAL CO.'), 'Example Thermal Co.');
   assert.equal(tidyCase('Daikin'), 'Daikin');
   assert.equal(tidyCase('EX-24C'), 'EX-24C');
+});
+
+test('job titles start with a capital letter, whatever the source', () => {
+  assert.equal(jobTitle(job({ title: 'air source heat pump' })), 'Air source heat pump');
+  assert.equal(jobTitle(job({ title: '', rawNote: 'boiler in basement' })), 'Boiler in basement');
+  assert.equal(jobTitle(job({ title: '', rawNote: '' })), 'Untitled job');
 });
